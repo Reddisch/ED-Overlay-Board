@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.1
+
+- Fix: controllers did not work together with OFXR frame generation (and similar layers such as VectorXR).
+  OFXR's foveated layer attaches its own eye gaze actions after 30 frames when eye tracking is used (e.g. Steam
+  Frame); an OpenXR session can have actions attached only once, so the layer's own attach after ~5 s failed
+  (`-47`, `XR_ERROR_ACTIONSETS_ALREADY_ATTACHED`). In Elite the layer now attaches its controller actions after a
+  few frames, and OFXR adds its eye gaze set to that. Other games keep the ~5 s grace period
+- Fix: when a layer above ED Overlay Board attaches actions without any controller bindings (e.g. eye gaze only),
+  the layer now suggests its own controller bindings first instead of attaching actions that have none
+- Layer log: clearer messages when the session is not D3D11 (a frame generation layer above ED Overlay Board
+  converts it to D3D12 - keep ED Overlay Board above OFXR in the layer order) and when another layer attached first
+
 ## 0.10.0
 
 - Fix: controllers (pointer dot, clicks, grabbing) did not work in games without any OpenXR controller input of

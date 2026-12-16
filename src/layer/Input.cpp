@@ -110,8 +110,22 @@ XrResult InputActions::SuggestBindings(XrInstance instance, const XrInteractionP
   if (XR_FAILED(r)) {
     Log("Input: merged bindings rejected ({}), using the game's bindings only", static_cast<int>(r));
     r = next_->xrSuggestInteractionProfileBindings(instance, info);
+  } else {
+    mergedAny_ = true;
   }
   return r;
+}
+
+int InputActions::SuggestOwnProfiles() {
+  int suggested = 0;
+  for (const auto& p : profiles_) {
+    XrInteractionProfileSuggestedBinding sb{XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
+    sb.interactionProfile = p.path;
+    sb.countSuggestedBindings = static_cast<uint32_t>(p.bindings.size());
+    sb.suggestedBindings = p.bindings.data();
+    if (XR_SUCCEEDED(next_->xrSuggestInteractionProfileBindings(instance_, &sb))) ++suggested;
+  }
+  return suggested;
 }
 
 XrResult InputActions::AttachSessionActionSets(XrSession session, const XrSessionActionSetsAttachInfo* info) {
@@ -121,6 +135,15 @@ XrResult InputActions::AttachSessionActionSets(XrSession session, const XrSessio
     Log("Input: the game attached actions after our own ({}) - its controller input may not work",
         static_cast<int>(r));
     return r;
+  }
+  // The attaching side suggested no controller profile at all: e.g. a frame generation layer
+  // above us (OFXR) with eye gaze bindings only, while Elite itself uses no OpenXR input. Merging
+  // alone would leave our actions without bindings, so suggest ours for every controller profile
+  // now (suggestions are only possible before the first attach). With any controller profile of
+  // the game we stay out of it, so the runtime keeps choosing the profile the game expects.
+  if (!mergedAny_) {
+    int n = SuggestOwnProfiles();
+    Log("Input: no controller bindings in the game's suggestions - suggested our own ({} profile(s))", n);
   }
   std::vector<XrActionSet> sets(info->actionSets, info->actionSets + info->countActionSets);
   sets.push_back(set_);
@@ -151,26 +174,20 @@ void InputActions::FrameTick(XrSession session) {
     return;
   }
   if (gameUsesActions_ || selfGaveUp_ || attached_) return;
-  if (++framesWithoutGame_ < kSelfAttachFrames) return;
+  if (++framesWithoutGame_ < selfAttachFrames_) return;
 
   // Suggestions are per instance and only possible before the first attach; on a later
   // session of the same instance they fail harmlessly and the earlier ones still apply.
-  int suggested = 0;
-  for (const auto& p : profiles_) {
-    XrInteractionProfileSuggestedBinding sb{XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
-    sb.interactionProfile = p.path;
-    sb.countSuggestedBindings = static_cast<uint32_t>(p.bindings.size());
-    sb.suggestedBindings = p.bindings.data();
-    if (XR_SUCCEEDED(next_->xrSuggestInteractionProfileBindings(instance_, &sb))) ++suggested;
-  }
+  int suggested = SuggestOwnProfiles();
   XrSessionActionSetsAttachInfo ai{XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO};
   ai.countActionSets = 1;
   ai.actionSets = &set_;
   XrResult r = next_->xrAttachSessionActionSets(session, &ai);
   if (XR_FAILED(r)) {
     selfGaveUp_ = true;
-    Log("Input: the game uses no controller input, attaching our own actions failed ({}) - controllers disabled",
-        static_cast<int>(r));
+    Log("Input: the game uses no controller input, attaching our own actions failed ({}) - controllers disabled{}",
+        static_cast<int>(r),
+        r == XR_ERROR_ACTIONSETS_ALREADY_ATTACHED ? " (an API layer below us attached its own actions first)" : "");
     return;
   }
   attached_ = true;

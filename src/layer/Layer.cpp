@@ -72,7 +72,12 @@ XRAPI_ATTR XrResult XRAPI_CALL Hook_xrCreateSession(XrInstance instance, const X
   for (auto* p = static_cast<const XrBaseInStructure*>(createInfo->next); p; p = p->next)
     if (p->type == XR_TYPE_GRAPHICS_BINDING_D3D11_KHR) d3d11 = reinterpret_cast<const XrGraphicsBindingD3D11KHR*>(p);
   if (!d3d11 || !d3d11->device) {
-    Log("Session uses a graphics API other than D3D11 - overlay disabled for this game");
+    std::string api;
+    for (auto* p = static_cast<const XrBaseInStructure*>(createInfo->next); p; p = p->next)
+      api += (api.empty() ? "" : ", ") + std::to_string(static_cast<int>(p->type));
+    Log("Session uses a graphics API other than D3D11 (binding types: {}) - overlay disabled for this game. "
+        "A layer above us (e.g. frame generation) may have converted the session.",
+        api.empty() ? "-" : api);
     return r;
   }
 
@@ -301,6 +306,9 @@ XRAPI_ATTR XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCr
 
   g->actions = InputActions();
   g->actions.Create(g->next, *instance);
+  // Elite (EDVR, also OpenComposite) never uses OpenXR input: attach ours after a few frames,
+  // before layers below us (OFXR frame generation: eye gaze after 30 frames) lock the session.
+  if (g->appName.rfind("Elite Dangerous", 0) == 0) g->actions.SetSelfAttachFrames(10);
   return r;
 }
 

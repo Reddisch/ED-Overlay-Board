@@ -29,9 +29,13 @@ class InputActions {
   void NoteGameUsesActions() { gameUsesActions_ = true; }
   // Once per frame, before the input is read. Games without any OpenXR input (Elite via EDVR:
   // mouse, keyboard and HOTAS only) never attach action sets, so ours would never be attached.
-  // After kSelfAttachFrames without a sign of game input we suggest our bindings and attach our
+  // After selfAttachFrames_ without a sign of game input we suggest our bindings and attach our
   // set alone (as OpenKneeboard does), then sync it ourselves every frame.
   void FrameTick(XrSession session);
+  // Games known to use no OpenXR input at all (Elite via EDVR) need no grace period. Attaching
+  // early matters: layers below us may attach their own set early too (OFXR's eye gaze after
+  // 30 frames), and a session can be attached only once. Ours goes first and they merge into it.
+  void SetSelfAttachFrames(int frames) { selfAttachFrames_ = frames; }
 
   bool Attached(XrSession session) const { return attached_ && attachedSession_ == session; }
   XrAction Aim() const { return aim_; }
@@ -47,6 +51,8 @@ class InputActions {
     std::vector<XrActionSuggestedBinding> bindings;
   };
   const Profile* Find(XrPath p) const;
+  int SuggestOwnProfiles();  // our bindings alone, for every controller profile we know
+
 
   const NextDispatch* next_ = nullptr;
   XrInstance instance_ = XR_NULL_HANDLE;
@@ -59,10 +65,11 @@ class InputActions {
   bool attached_ = false;
   XrSession attachedSession_ = XR_NULL_HANDLE;
   bool gameUsesActions_ = false;
+  bool mergedAny_ = false;     // our bindings rode along with a controller profile the game suggested
   bool selfSync_ = false;      // we attached our set alone and sync it every frame
   bool selfGaveUp_ = false;    // attaching on our own failed: do not try again
   int framesWithoutGame_ = 0;
-  static constexpr int kSelfAttachFrames = 500;  // ~5 s at 90 Hz, like OpenKneeboard
+  int selfAttachFrames_ = 500;  // ~5 s at 90 Hz, like OpenKneeboard
 };
 
 // "One Euro" low-pass filter: strong smoothing while (almost) still, little lag while moving fast.
