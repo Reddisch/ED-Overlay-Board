@@ -1,18 +1,14 @@
-## Neu in 0.10.0
+## Neu in 0.10.1
 
-**Behoben: Controller in Elite (EDVR) funktionieren wieder ohne weiteres Overlay.** Elite nutzt über EDVR keine
-eigene Controller-Eingabe (nur Maus, Tastatur, HOTAS). Der Layer hängte seine Controller-Aktionen bisher nur an die
-eines anderen Programms an – das hatte zufällig OpenKneeboard übernommen. Ohne OpenKneeboard fehlten Zeiger-Punkt,
-Klicks und Greifen. Jetzt meldet der Layer seine Controller selbst an, wenn das Spiel etwa 5 Sekunden nach dem
-VR-Start keine eigenen hat.
+**Behoben: Controller zusammen mit der Frame Generation von OFXR.** Mit Eye-Tracking (z. B. Steam Frame) meldet der
+Foveated-Layer von OFXR nach 30 Frames eigene Blick-Aktionen an. Eine OpenXR-Session nimmt Aktionen aber nur einmal
+an, deshalb scheiterte die eigene Anmeldung des Layers nach etwa 5 Sekunden: Overlay sichtbar, Controller tot. In
+Elite meldet der Layer seine Controller-Aktionen jetzt schon nach wenigen Frames an, und OFXR hängt seine
+Blick-Aktionen daran an. Danke an nabel0 fürs Melden und Testen!
 
-**Starter:**
-- **Kompaktansicht (VR):** kleines Fenster mit einem großen Knopf pro VR-Modus (Klick = sofort starten), mittig auf
-  dem Hauptmonitor – gut zu bedienen in der Desktop-Ansicht von Virtual Desktop, SteamVR oder Meta Horizon Link.
-- **Immer im Vordergrund** bis zum Start; wenn alles läuft, bekommt Elite den Fokus.
-- **Sprachausgabe** (optional): eine Windows-Stimme sagt, was passiert – Runtime-Umstellung mit Hinweis auf die
-  Admin-Abfrage, jedes Programm, das läuft oder nicht startet, und das Ergebnis.
-- Kein Einfrieren mehr direkt nach dem Klick (Elite über Steam blockierte das Fenster einige Sekunden).
+**Wichtig, Reihenfolge der API-Layer:** ED Overlay Board muss **über** OFXR liegen. Liegt ein Frame-Generation-Layer
+darüber, stellt er die Session auf D3D12 um, und das Overlay kann nicht angezeigt werden. Das gilt derzeit auch für
+VectorXR. Der Layer schreibt das jetzt klar in sein Log.
 
 Der Layer ist neu: **Elite nach dem Update einmal neu starten.**
 
@@ -23,20 +19,17 @@ Quellcode gebaut.
 
 ---
 
-## New in 0.10.0
+## New in 0.10.1
 
-**Fixed: controllers in Elite (EDVR) work again without another overlay.** Through EDVR, Elite has no controller
-input of its own (mouse, keyboard, HOTAS only). The layer used to add its controller actions only to someone
-else's – which OpenKneeboard happened to do. Without OpenKneeboard the pointer dot, clicks and grabbing were gone.
-Now the layer attaches its own controller actions when the game has none about 5 seconds after the VR start.
+**Fixed: controllers together with OFXR frame generation.** With eye tracking (e.g. Steam Frame), OFXR's foveated
+layer attaches its own eye gaze actions after 30 frames. An OpenXR session accepts actions only once, so the layer's
+own attach after about 5 seconds failed: overlay visible, controllers dead. In Elite the layer now attaches its
+controller actions after a few frames, and OFXR adds its eye gaze actions to that. Thanks to nabel0 for reporting
+and testing!
 
-**Starter:**
-- **Compact view (VR):** small window with one big button per VR mode (click = start right away), centered on the
-  main monitor – easy to use in the desktop view of Virtual Desktop, SteamVR or Meta Horizon Link.
-- **Always on top** until you start; when everything runs, Elite gets the focus.
-- **Speech output** (optional): a Windows voice says what happens – runtime switch with a hint to confirm the admin
-  prompt, each program that runs or failed, and the result.
-- No more freeze right after the click (Elite via Steam blocked the window for a few seconds).
+**Important, API layer order:** ED Overlay Board must be **above** OFXR. If a frame generation layer sits above it,
+it switches the session to D3D12 and the overlay can't be shown. This currently also applies to VectorXR. The layer
+now says so clearly in its log.
 
 The layer is new: **restart Elite once after the update.**
 

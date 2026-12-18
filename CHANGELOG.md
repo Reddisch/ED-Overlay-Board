@@ -2,7 +2,7 @@
 
 ## 0.10.1
 
-- Fix: controllers did not work together with OFXR frame generation (and similar layers such as VectorXR).
+- Fix: controllers did not work together with OFXR frame generation.
   OFXR's foveated layer attaches its own eye gaze actions after 30 frames when eye tracking is used (e.g. Steam
   Frame); an OpenXR session can have actions attached only once, so the layer's own attach after ~5 s failed
   (`-47`, `XR_ERROR_ACTIONSETS_ALREADY_ATTACHED`). In Elite the layer now attaches its controller actions after a
