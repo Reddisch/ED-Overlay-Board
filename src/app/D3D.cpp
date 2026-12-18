@@ -75,14 +75,14 @@ namespace {
 // Full-screen triangle; the pixel shader multiplies the color channels and the alpha
 // (unpremultiplied: the layer submits these quads with UNPREMULTIPLIED_ALPHA).
 constexpr char kTintHlsl[] = R"(
-cbuffer Tint : register(b0) { float4 tint; float4 opts; };  // opts.x = 1: ignore source alpha
+cbuffer Tint : register(b0) { float4 tint; float4 opts; };  // opts.x = 1: ignore source alpha, opts.yz: position in dst
 Texture2D<float4> src : register(t0);
 float4 vs(uint id : SV_VertexID) : SV_Position {
   float2 uv = float2((id << 1) & 2, id & 2);
   return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
 }
 float4 ps(float4 pos : SV_Position) : SV_Target {
-  float4 c = src.Load(int3(pos.xy, 0));
+  float4 c = src.Load(int3(pos.xy - opts.yz, 0));
   return float4(c.rgb * tint.rgb, lerp(c.a, 1, opts.x) * tint.a);
 }
 )";
@@ -102,6 +102,33 @@ winrt::com_ptr<ID3DBlob> Compile(const char* entry, const char* target) {
 
 bool D3D::CopyTinted(ID3D11Texture2D* dst, ID3D11Texture2D* src, const float rgb[3], float alpha,
                      bool ignoreSrcAlpha) {
+  D3D11_TEXTURE2D_DESC d{};
+  dst->GetDesc(&d);
+  const float cb[8] = {rgb[0], rgb[1], rgb[2], alpha, ignoreSrcAlpha ? 1.0f : 0.0f, 0, 0, 0};
+  return Draw(dst, src, cb, {0, 0, static_cast<float>(d.Width), static_cast<float>(d.Height), 0, 1}, nullptr);
+}
+
+bool D3D::BlendAt(ID3D11Texture2D* dst, ID3D11Texture2D* src, int x, int y) {
+  if (!blendOver_) {
+    D3D11_BLEND_DESC bd{};
+    auto& rt = bd.RenderTarget[0];
+    rt.BlendEnable = TRUE;
+    rt.SrcBlend = rt.SrcBlendAlpha = D3D11_BLEND_ONE;
+    rt.DestBlend = rt.DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+    rt.BlendOp = rt.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    rt.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    if (FAILED(device_->CreateBlendState(&bd, blendOver_.put()))) return false;
+  }
+  D3D11_TEXTURE2D_DESC d{};
+  src->GetDesc(&d);
+  const float fx = static_cast<float>(x), fy = static_cast<float>(y);
+  const float cb[8] = {1, 1, 1, 1, 0, fx, fy, 0};
+  return Draw(dst, src, cb, {fx, fy, static_cast<float>(d.Width), static_cast<float>(d.Height), 0, 1},
+              blendOver_.get());
+}
+
+bool D3D::Draw(ID3D11Texture2D* dst, ID3D11Texture2D* src, const float cb[8], const D3D11_VIEWPORT& vp,
+               ID3D11BlendState* blend) {
   if (!tintInit_) {
     tintInit_ = true;
     auto vs = Compile("vs", "vs_5_0");
@@ -121,18 +148,15 @@ bool D3D::CopyTinted(ID3D11Texture2D* dst, ID3D11Texture2D* src, const float rgb
   if (FAILED(device_->CreateShaderResourceView(src, nullptr, srv.put()))) return false;
   if (FAILED(device_->CreateRenderTargetView(dst, nullptr, rtv.put()))) return false;
 
-  D3D11_TEXTURE2D_DESC d{};
-  dst->GetDesc(&d);
-  const float cb[8] = {rgb[0], rgb[1], rgb[2], alpha, ignoreSrcAlpha ? 1.0f : 0.0f, 0, 0, 0};
   auto* ctx = context_.get();
   ctx->UpdateSubresource(tintCb_.get(), 0, nullptr, cb, 0, 0);
 
-  D3D11_VIEWPORT vp{0, 0, static_cast<float>(d.Width), static_cast<float>(d.Height), 0, 1};
   ID3D11RenderTargetView* rtvs[] = {rtv.get()};
   ID3D11ShaderResourceView* srvs[] = {srv.get()};
   ID3D11Buffer* cbs[] = {tintCb_.get()};
   ctx->ClearState();
   ctx->OMSetRenderTargets(1, rtvs, nullptr);
+  ctx->OMSetBlendState(blend, nullptr, 0xFFFFFFFF);
   ctx->RSSetViewports(1, &vp);
   ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
   ctx->VSSetShader(tintVs_.get(), nullptr, 0);

@@ -12,6 +12,8 @@
 
 // Mirrors a desktop window (EDCoPilot, EDDiscovery, EDMC, a browser, ...) using
 // Windows.Graphics.Capture. The window may be behind the game; it must not be minimized.
+// Menus, drop-down lists and dialogs are windows of their own on Windows: they are captured too,
+// drawn over the picture where they are on the desktop, and get the clicks made on them.
 class WindowCaptureSource : public ContentSource {
  public:
   struct WindowInfo {
@@ -38,6 +40,35 @@ class WindowCaptureSource : public ContentSource {
   HWND KeyboardTarget() const override;
 
  private:
+  // One Windows.Graphics.Capture session
+  struct Capture {
+    winrt::Windows::Graphics::Capture::GraphicsCaptureItem item{nullptr};
+    winrt::Windows::Graphics::Capture::Direct3D11CaptureFramePool pool{nullptr};
+    winrt::Windows::Graphics::Capture::GraphicsCaptureSession session{nullptr};
+    winrt::Windows::Graphics::SizeInt32 size{};
+
+    void Open(D3D& d3d, HWND hwnd, bool cursor);  // throws winrt::hresult_error
+    void Close();
+    // newest frame since the last call (w, h: size of its content) or nullptr; throws like Open
+    winrt::com_ptr<ID3D11Texture2D> NextFrame(D3D& d3d, int& w, int& h,
+                                              winrt::Windows::Graphics::Capture::Direct3D11CaptureFrame& keep);
+  };
+  // Menu, drop-down list or dialog belonging to the captured window
+  struct Popup {
+    HWND hwnd = nullptr;
+    RECT frame{};  // on the desktop
+    int x = 0, y = 0;  // in the shown picture (moved so that it fits in, if possible)
+    bool clickThrough = false;
+    bool failed = false;  // cannot be captured: ignored
+    Capture capture;
+    winrt::com_ptr<ID3D11Texture2D> texture;  // our private copy
+  };
+  std::vector<HWND> FindPopups() const;  // topmost first
+  bool UpdatePopups();                   // true = the picture has to be composed again
+  bool PlacePopups();
+  void ClosePopups();
+  const Popup* FindPopup(HWND hwnd) const;
+
   // wheel units (WHEEL_DELTA = one notch) -> WM_MOUSEWHEEL / WM_MOUSEHWHEEL at a screen point
   void PostWheel(HWND target, POINT screen, float units, bool horizontal);
   void EnsureOnTopAt(HWND root, POINT screen);  // screen point must really show `root` (Tk)
@@ -48,8 +79,9 @@ class WindowCaptureSource : public ContentSource {
   void StopCapture();
   ID3D11Texture2D* Placeholder(bool& changed);
   void ComputeRegion(int contentW, int contentH, int& x0, int& y0, int& w, int& h) const;
-  bool ToScreen(float u, float v, POINT& screen) const;  // u, v: 0..1 in the shown region
-  HWND ChildAt(POINT screen) const;
+  // u, v: 0..1 in the shown region -> desktop point and the top-level window there (main window or popup)
+  bool ToScreen(float u, float v, POINT& screen, HWND& root) const;
+  static HWND ChildAt(HWND root, POINT screen);
   static POINT ToClient(HWND target, POINT screen);
   bool Post(HWND target, UINT msg, WPARAM wp, POINT client);
 
@@ -63,12 +95,12 @@ class WindowCaptureSource : public ContentSource {
 
   HWND hwnd_ = nullptr;
   std::string capturedTitle_;
-  winrt::Windows::Graphics::Capture::GraphicsCaptureItem item_{nullptr};
-  winrt::Windows::Graphics::Capture::Direct3D11CaptureFramePool pool_{nullptr};
-  winrt::Windows::Graphics::Capture::GraphicsCaptureSession session_{nullptr};
-  winrt::Windows::Graphics::SizeInt32 poolSize_{};
+  Capture capture_;
+  std::vector<Popup> popups_;  // topmost first
+  std::chrono::steady_clock::time_point nextPopupScan_{};
 
   winrt::com_ptr<ID3D11Texture2D> texture_;      // our private copy
+  winrt::com_ptr<ID3D11Texture2D> composed_;     // texture_ + popups (only while there are any)
   winrt::com_ptr<ID3D11Texture2D> placeholder_;  // "waiting for window" panel
   bool hasFrame_ = false;
   bool placeholderShown_ = false;
@@ -77,6 +109,8 @@ class WindowCaptureSource : public ContentSource {
 
   // mouse input state
   HWND pointerHwnd_ = nullptr;  // (child) window under the VR pointer
+  HWND pointerRoot_ = nullptr;  // its top-level window: the captured window or one of its popups
+  HWND pressRoot_ = nullptr;
   POINT pointerClient_{}, pointerScreen_{};
   bool pointerIn_ = false;
   bool pressed_ = false;   // trigger / pinch held

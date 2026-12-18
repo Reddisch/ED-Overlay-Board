@@ -192,8 +192,9 @@ Every movable window has a grab margin around it that shows up as an orange fram
 Usable program windows (`forwardClicks`, "clickable" in the VR menu) behave like the VR menu: trigger or
 pinch is the left mouse button, you move them with grip or by the border. The mouse input goes to the
 program as window messages: the game keeps the focus and the real mouse does not move. Works with
-browsers, EDCoPilot and most Win32/WPF/WinForms programs; programs running as administrator do not
-accept the input.
+Chrome, EDCoPilot and most Win32/WPF/WinForms programs; Firefox ignores such clicks, and programs running
+as administrator do not accept the input. Menus, bookmark folders, drop-down lists and dialogs of the program
+appear in the picture and can be clicked as well.
 
 **Swipe to scroll** (`dragScroll`, on by default): hold the trigger/pinch and drag to scroll the content
 like on a phone (also sideways); letting go while moving keeps it scrolling for a moment. Hold still for

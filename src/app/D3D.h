@@ -27,6 +27,8 @@ class D3D {
   // Same size, dst needs RENDER_TARGET, src SHADER_RESOURCE
   bool CopyTinted(ID3D11Texture2D* dst, ID3D11Texture2D* src, const float rgb[3], float alpha = 1.0f,
                   bool ignoreSrcAlpha = false);
+  // Draws src (premultiplied alpha) over dst with its top left corner at (x, y); parts outside are cut off
+  bool BlendAt(ID3D11Texture2D* dst, ID3D11Texture2D* src, int x, int y);
   // Kneeboard page in a panel frame (dark panel, chamfered corners, orange outline, header bar with
   // title and page text). pbgra = premultiplied BGRA pixels of the page, w x h.
   winrt::com_ptr<ID3D11Texture2D> CreateFramedTexture(const uint32_t* pbgra, uint32_t w, uint32_t h,
@@ -35,6 +37,9 @@ class D3D {
                                                     uint32_t w = 800, uint32_t h = 400);
 
  private:
+  bool Draw(ID3D11Texture2D* dst, ID3D11Texture2D* src, const float cb[8], const D3D11_VIEWPORT& vp,
+            ID3D11BlendState* blend);
+
   winrt::com_ptr<ID3D11Device> device_;
   winrt::com_ptr<ID3D11DeviceContext> context_;
   winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice winrtDevice_{nullptr};
@@ -44,4 +49,5 @@ class D3D {
   winrt::com_ptr<ID3D11VertexShader> tintVs_;
   winrt::com_ptr<ID3D11PixelShader> tintPs_;
   winrt::com_ptr<ID3D11Buffer> tintCb_;
+  winrt::com_ptr<ID3D11BlendState> blendOver_;
 };

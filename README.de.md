@@ -194,8 +194,9 @@ Um jedes verschiebbare Fenster liegt ein Greifrand, der beim Zeigen als oranger 
 Bedienbare Programmfenster (`forwardClicks`, im VR-Menü „klickbar“) verhalten sich wie das VR-Menü:
 Trigger bzw. Pinch ist die linke Maustaste, verschoben wird mit Grip oder über den Rand. Die Maus-Eingaben
 gehen als Fensternachrichten an das Programm: Das Spiel behält den Fokus, die echte Maus bewegt sich nicht.
-Funktioniert mit Browsern, EDCoPilot und den meisten Win32-/WPF-/WinForms-Programmen; Programme, die als
-Administrator laufen, nehmen die Eingaben nicht an.
+Funktioniert mit Chrome, EDCoPilot und den meisten Win32-/WPF-/WinForms-Programmen; Firefox ignoriert solche
+Klicks, und Programme, die als Administrator laufen, nehmen die Eingaben nicht an. Menüs, Lesezeichen-Ordner,
+Auswahllisten und Dialoge des Programms erscheinen mit im Bild und lassen sich ebenfalls anklicken.
 
 **Wischen scrollt** (`dragScroll`, Standard an): Trigger/Pinch halten und ziehen scrollt den Inhalt wie
 am Handy (auch seitlich), Loslassen in der Bewegung scrollt mit Schwung weiter. Wer erst ca. 0,5 s still

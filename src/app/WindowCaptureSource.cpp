@@ -65,8 +65,8 @@ std::vector<WindowCaptureSource::WindowInfo> WindowCaptureSource::ListWindows() 
 
 std::string WindowCaptureSource::Status() const {
   if (title_.empty() && process_.empty()) return T("kein Programm/Titel eingestellt", "no program/title set");
-  if (session_ && hasFrame_) return T("erfasst \"", "capturing \"") + capturedTitle_ + "\"";
-  if (session_)
+  if (capture_.session && hasFrame_) return T("erfasst \"", "capturing \"") + capturedTitle_ + "\"";
+  if (capture_.session)
     return T("verbunden mit \"", "connected to \"") + capturedTitle_ +
            T("\", wartet auf Bild (minimiert?)", "\", waiting for a picture (minimized?)");
   return T("wartet auf Fenster", "waiting for the window");
@@ -111,33 +111,67 @@ HWND WindowCaptureSource::FindTarget() const {
   return ctx.found;
 }
 
+void WindowCaptureSource::Capture::Open(D3D& d3d, HWND hwnd, bool cursor) {
+  auto interop = winrt::get_activation_factory<wgc::GraphicsCaptureItem, IGraphicsCaptureItemInterop>();
+  winrt::check_hresult(
+      interop->CreateForWindow(hwnd, winrt::guid_of<wgc::GraphicsCaptureItem>(), winrt::put_abi(item)));
+  size = item.Size();
+  pool = wgc::Direct3D11CaptureFramePool::CreateFreeThreaded(d3d.WinRTDevice(),
+                                                             DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, size);
+  session = pool.CreateCaptureSession(item);
+  try {
+    session.IsCursorCaptureEnabled(cursor);
+  } catch (...) {
+  }
+  try {
+    session.IsBorderRequired(false);  // Windows 11: no yellow capture border
+  } catch (...) {
+  }
+  session.StartCapture();
+}
+
+void WindowCaptureSource::Capture::Close() {
+  try {
+    if (session) session.Close();
+    if (pool) pool.Close();
+  } catch (...) {
+  }
+  session = nullptr;
+  pool = nullptr;
+  item = nullptr;
+}
+
+winrt::com_ptr<ID3D11Texture2D> WindowCaptureSource::Capture::NextFrame(D3D& d3d, int& w, int& h,
+                                                                        wgc::Direct3D11CaptureFrame& keep) {
+  keep = nullptr;
+  while (auto next = pool.TryGetNextFrame()) keep = next;  // only the newest frame matters
+  if (!keep) return nullptr;
+  const auto content = keep.ContentSize();
+  auto access = keep.Surface().as<::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
+  winrt::com_ptr<ID3D11Texture2D> src;
+  winrt::check_hresult(access->GetInterface(__uuidof(ID3D11Texture2D), src.put_void()));
+  D3D11_TEXTURE2D_DESC sd{};
+  src->GetDesc(&sd);
+  w = std::min<int>(content.Width, static_cast<int>(sd.Width));
+  h = std::min<int>(content.Height, static_cast<int>(sd.Height));
+  if (content.Width != size.Width || content.Height != size.Height) {  // for the next frames; src stays valid
+    size = content;
+    pool.Recreate(d3d.WinRTDevice(), DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, size);
+  }
+  return src;
+}
+
 bool WindowCaptureSource::StartCapture(HWND hwnd) {
   try {
-    auto interop = winrt::get_activation_factory<wgc::GraphicsCaptureItem, IGraphicsCaptureItemInterop>();
-    winrt::check_hresult(
-        interop->CreateForWindow(hwnd, winrt::guid_of<wgc::GraphicsCaptureItem>(), winrt::put_abi(item_)));
-
-    poolSize_ = item_.Size();
-    pool_ = wgc::Direct3D11CaptureFramePool::CreateFreeThreaded(d3d_.WinRTDevice(),
-                                                                DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, poolSize_);
-    session_ = pool_.CreateCaptureSession(item_);
-    try {
-      session_.IsCursorCaptureEnabled(captureCursor_);
-    } catch (...) {
-    }
-    try {
-      session_.IsBorderRequired(false);  // Windows 11: no yellow capture border
-    } catch (...) {
-    }
-    session_.StartCapture();
+    capture_.Open(d3d_, hwnd, captureCursor_);
     hwnd_ = hwnd;
     hasFrame_ = false;
 
     wchar_t title[256]{};
     GetWindowTextW(hwnd, title, static_cast<int>(std::size(title)));
     capturedTitle_ = WideToUtf8(title);
-    Log("Window '{}': capturing \"{}\" ({}x{})", WideToUtf8(name_), capturedTitle_, poolSize_.Width,
-        poolSize_.Height);
+    Log("Window '{}': capturing \"{}\" ({}x{})", WideToUtf8(name_), capturedTitle_, capture_.size.Width,
+        capture_.size.Height);
     return true;
   } catch (const winrt::hresult_error& e) {
     Log("Window '{}': capture failed: {}", WideToUtf8(name_), WideToUtf8(e.message()));
@@ -147,17 +181,11 @@ bool WindowCaptureSource::StartCapture(HWND hwnd) {
 }
 
 void WindowCaptureSource::StopCapture() {
-  try {
-    if (session_) session_.Close();
-    if (pool_) pool_.Close();
-  } catch (...) {
-  }
-  session_ = nullptr;
-  pool_ = nullptr;
-  item_ = nullptr;
+  ClosePopups();
+  capture_.Close();
   hwnd_ = nullptr;
   hasFrame_ = false;
-  pointerHwnd_ = pressHwnd_ = nullptr;
+  pointerHwnd_ = pressHwnd_ = pointerRoot_ = pressRoot_ = nullptr;
   pointerIn_ = pressed_ = dragging_ = false;
 }
 
@@ -220,22 +248,179 @@ void WindowCaptureSource::ComputeRegion(int cw, int ch, int& x0, int& y0, int& w
 }
 
 // ---------------------------------------------------------------------------
+// Popups: bookmark folders, menus, drop-down lists and dialogs are top-level windows of their own
+// (owned by the program window), so they are missing in the capture of the program window.
+
+std::vector<HWND> WindowCaptureSource::FindPopups() const {
+  struct Ctx {
+    HWND main;
+    DWORD thread;
+    bool modal;    // the main window is blocked by a dialog
+    RECT nearby;   // main window plus a small margin
+    std::vector<HWND> found;
+  } ctx{hwnd_, GetWindowThreadProcessId(hwnd_, nullptr), !IsWindowEnabled(hwnd_), {}, {}};
+  if (IsIconic(hwnd_) ||
+      FAILED(DwmGetWindowAttribute(hwnd_, DWMWA_EXTENDED_FRAME_BOUNDS, &ctx.nearby, sizeof(ctx.nearby))))
+    return {};
+  InflateRect(&ctx.nearby, 16, 16);
+
+  EnumWindows(
+      [](HWND hwnd, LPARAM lp) -> BOOL {
+        auto& c = *reinterpret_cast<Ctx*>(lp);
+        if (hwnd == c.main || !IsWindowVisible(hwnd)) return TRUE;
+        bool ours = false;
+        HWND owner = hwnd;
+        for (int depth = 0; depth < 16 && !ours && (owner = GetWindow(owner, GW_OWNER)) != nullptr; ++depth)
+          ours = owner == c.main;
+        if (!ours) {  // classic menus and the lists of combo boxes have no owner
+          wchar_t cls[16]{};
+          GetClassNameW(hwnd, cls, static_cast<int>(std::size(cls)));
+          ours = (wcscmp(cls, L"#32768") == 0 || wcscmp(cls, L"ComboLBox") == 0) &&
+                 GetWindowThreadProcessId(hwnd, nullptr) == c.thread;
+        }
+        if (!ours || !IsCandidateWindow(hwnd)) return TRUE;
+        // Windows with a title bar are tool windows / pop-outs standing on their own, unless they
+        // are dialogs that block the main window.
+        if ((GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CAPTION) == WS_CAPTION && !c.modal) return TRUE;
+        RECT r{}, common{};
+        GetWindowRect(hwnd, &r);
+        if (r.right - r.left < 8 || r.bottom - r.top < 8) return TRUE;
+        if (!c.modal && !IntersectRect(&common, &r, &c.nearby)) return TRUE;
+        c.found.push_back(hwnd);
+        return c.found.size() < 16;
+      },
+      reinterpret_cast<LPARAM>(&ctx));
+  return ctx.found;
+}
+
+const WindowCaptureSource::Popup* WindowCaptureSource::FindPopup(HWND hwnd) const {
+  for (const auto& p : popups_)
+    if (p.hwnd == hwnd) return &p;
+  return nullptr;
+}
+
+void WindowCaptureSource::ClosePopups() {
+  for (auto& p : popups_) p.capture.Close();
+  popups_.clear();
+  composed_ = nullptr;
+}
+
+// Position in the picture = position on the desktop. A menu may reach beyond the program window
+// (or the shown part of it): then it is moved inside as far as it fits.
+bool WindowCaptureSource::PlacePopups() {
+  RECT main{};
+  if (FAILED(DwmGetWindowAttribute(hwnd_, DWMWA_EXTENDED_FRAME_BOUNDS, &main, sizeof(main)))) return false;
+  bool moved = false;
+  for (auto& p : popups_) {
+    RECT f{};
+    if (FAILED(DwmGetWindowAttribute(p.hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &f, sizeof(f)))) continue;
+    const int x = std::max(0, std::min<int>(f.left - main.left - region_[0], region_[2] - (f.right - f.left)));
+    const int y = std::max(0, std::min<int>(f.top - main.top - region_[1], region_[3] - (f.bottom - f.top)));
+    moved |= x != p.x || y != p.y;
+    p.frame = f;
+    p.x = x;
+    p.y = y;
+    p.clickThrough = (GetWindowLongPtrW(p.hwnd, GWL_EXSTYLE) & WS_EX_TRANSPARENT) != 0;
+  }
+  return moved;
+}
+
+bool WindowCaptureSource::UpdatePopups() {
+  bool compose = false;
+  const auto now = std::chrono::steady_clock::now();
+  if (now >= nextPopupScan_) {
+    nextPopupScan_ = now + 40ms;
+    const auto found = FindPopups();
+    std::vector<Popup> next;
+    next.reserve(found.size());
+    for (HWND h : found) {
+      auto it = std::find_if(popups_.begin(), popups_.end(), [h](const Popup& p) { return p.hwnd == h; });
+      if (it != popups_.end()) {
+        compose |= it != popups_.begin();  // order may have changed
+        next.push_back(std::move(*it));
+        popups_.erase(it);
+        continue;
+      }
+      Popup p;
+      p.hwnd = h;
+      try {
+        p.capture.Open(d3d_, h, false);
+        Log("Window '{}': popup 0x{:X} ({}x{})", WideToUtf8(name_), reinterpret_cast<uintptr_t>(h),
+            p.capture.size.Width, p.capture.size.Height);
+      } catch (const winrt::hresult_error& e) {
+        Log("Window '{}': popup cannot be captured: {}", WideToUtf8(name_), WideToUtf8(e.message()));
+        p.capture.Close();
+        p.failed = true;
+      }
+      next.push_back(std::move(p));
+    }
+    for (auto& p : popups_) {  // closed or hidden
+      p.capture.Close();
+      compose = true;
+    }
+    popups_ = std::move(next);
+    compose |= PlacePopups();
+  }
+
+  for (auto& p : popups_) {
+    if (p.failed) continue;
+    try {
+      wgc::Direct3D11CaptureFrame frame{nullptr};
+      int w = 0, h = 0;
+      auto src = p.capture.NextFrame(d3d_, w, h, frame);
+      if (!src || w <= 0 || h <= 0) continue;
+      D3D11_TEXTURE2D_DESC td{};
+      if (p.texture) p.texture->GetDesc(&td);
+      if (td.Width != static_cast<UINT>(w) || td.Height != static_cast<UINT>(h))
+        p.texture = d3d_.CreateTexture(static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+      if (!p.texture) continue;
+      D3D11_BOX box{0, 0, 0, static_cast<UINT>(w), static_cast<UINT>(h), 1};
+      d3d_.Context()->CopySubresourceRegion(p.texture.get(), 0, 0, 0, 0, src.get(), 0, &box);
+      compose = true;
+    } catch (const winrt::hresult_error& e) {
+      Log("Window '{}': popup capture error: {}", WideToUtf8(name_), WideToUtf8(e.message()));
+      p.capture.Close();
+      p.texture = nullptr;
+      p.failed = true;
+      compose = true;
+    }
+  }
+  return compose;
+}
+
+// ---------------------------------------------------------------------------
 // Mouse input from VR. Sent as posted window messages: the game keeps the focus and the real
 // mouse cursor does not move. Works with Qt (EDCoPilot), Win32 and most WPF/WinForms programs.
 
-bool WindowCaptureSource::ToScreen(float u, float v, POINT& screen) const {
+bool WindowCaptureSource::ToScreen(float u, float v, POINT& screen, HWND& root) const {
   if (!hwnd_ || !hasFrame_ || !IsWindow(hwnd_) || region_[2] <= 0 || region_[3] <= 0) return false;
   // The capture covers the DWM frame bounds (physical pixels; this process is per-monitor DPI aware).
   RECT frame{};
   if (FAILED(DwmGetWindowAttribute(hwnd_, DWMWA_EXTENDED_FRAME_BOUNDS, &frame, sizeof(frame)))) return false;
-  screen = {frame.left + region_[0] + static_cast<LONG>(std::clamp(u, 0.0f, 1.0f) * (region_[2] - 1)),
-            frame.top + region_[1] + static_cast<LONG>(std::clamp(v, 0.0f, 1.0f) * (region_[3] - 1))};
+  const int x = static_cast<int>(std::clamp(u, 0.0f, 1.0f) * static_cast<float>(region_[2] - 1));
+  const int y = static_cast<int>(std::clamp(v, 0.0f, 1.0f) * static_cast<float>(region_[3] - 1));
+  // while the button is held the pointer stays with the window it was pressed in
+  const Popup* popup = pressed_ ? FindPopup(pressRoot_) : nullptr;
+  if (!pressed_)
+    for (const auto& p : popups_)
+      if (p.texture && !p.clickThrough && x >= p.x && y >= p.y && x < p.x + p.frame.right - p.frame.left &&
+          y < p.y + p.frame.bottom - p.frame.top) {
+        popup = &p;
+        break;
+      }
+  if (popup) {
+    root = popup->hwnd;
+    screen = {popup->frame.left + x - popup->x, popup->frame.top + y - popup->y};
+  } else {
+    root = hwnd_;
+    screen = {frame.left + region_[0] + x, frame.top + region_[1] + y};
+  }
   return true;
 }
 
-HWND WindowCaptureSource::ChildAt(POINT screen) const {
+HWND WindowCaptureSource::ChildAt(HWND root, POINT screen) {
   // deepest visible child window at that point (Qt/WPF UIs usually have just the top-level one)
-  HWND target = hwnd_;
+  HWND target = root;
   for (int depth = 0; depth < 16; ++depth) {
     POINT pt = screen;
     ScreenToClient(target, &pt);
@@ -284,14 +469,16 @@ constexpr float kSwipePixelsPerNotch = 60;  // at 96 dpi and speed 1: one wheel 
 
 void WindowCaptureSource::SetPointer(bool active, float x, float y) {
   POINT screen{};
-  if (!active || !ToScreen(x, y, screen)) {
+  HWND root = nullptr;
+  if (!active || !ToScreen(x, y, screen, root)) {
     pointerIn_ = false;
     return;
   }
-  HWND target = dragging_ && IsWindow(pressHwnd_) ? pressHwnd_ : ChildAt(screen);
+  HWND target = dragging_ && IsWindow(pressHwnd_) ? pressHwnd_ : ChildAt(root, screen);
   const POINT client = ToClient(target, screen);
   const bool moved = client.x != pointerClient_.x || client.y != pointerClient_.y || target != pointerHwnd_;
   pointerHwnd_ = target;
+  pointerRoot_ = root;
   pointerClient_ = client;
   pointerScreen_ = screen;
   pointerIn_ = true;
@@ -369,6 +556,7 @@ void WindowCaptureSource::AddButton(bool down) {
     pressed_ = true;
     dragging_ = swiping_ = false;
     pressHwnd_ = pointerHwnd_;
+    pressRoot_ = pointerRoot_;
     pressClient_ = pointerClient_;
     pressScreen_ = pointerScreen_;
     pressTime_ = std::chrono::steady_clock::now();
@@ -490,12 +678,12 @@ ID3D11Texture2D* WindowCaptureSource::Update(bool& changed) {
   changed = false;
   UpdateFling();
 
-  if (session_ && !IsWindow(hwnd_)) {
+  if (capture_.session && !IsWindow(hwnd_)) {
     Log("Window '{}': target window closed", WideToUtf8(name_));
     StopCapture();
   }
 
-  if (!session_) {
+  if (!capture_.session) {
     auto now = std::chrono::steady_clock::now();
     if (now >= nextSearch_) {
       nextSearch_ = now + 2s;
@@ -503,22 +691,12 @@ ID3D11Texture2D* WindowCaptureSource::Update(bool& changed) {
     }
   }
 
-  if (session_) {
+  bool compose = false;
+  if (capture_.session) {
     try {
       wgc::Direct3D11CaptureFrame frame{nullptr};
-      while (auto next = pool_.TryGetNextFrame()) frame = next;  // only the newest frame matters
-
-      if (frame) {
-        auto size = frame.ContentSize();
-        auto access =
-            frame.Surface().as<::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
-        winrt::com_ptr<ID3D11Texture2D> src;
-        winrt::check_hresult(access->GetInterface(__uuidof(ID3D11Texture2D), src.put_void()));
-        D3D11_TEXTURE2D_DESC sd{};
-        src->GetDesc(&sd);
-
-        int cw = std::min<int>(size.Width, static_cast<int>(sd.Width));
-        int ch = std::min<int>(size.Height, static_cast<int>(sd.Height));
+      int cw = 0, ch = 0;
+      if (auto src = capture_.NextFrame(d3d_, cw, ch, frame)) {
         int x0 = 0, y0 = 0, w = cw, h = ch;
         ComputeRegion(cw, ch, x0, y0, w, h);
         region_[0] = x0;
@@ -540,18 +718,32 @@ ID3D11Texture2D* WindowCaptureSource::Update(bool& changed) {
             changed = true;
           }
         }
-
-        if (size.Width != poolSize_.Width || size.Height != poolSize_.Height) {
-          poolSize_ = size;
-          pool_.Recreate(d3d_.WinRTDevice(), DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, poolSize_);
-        }
       }
+      if (hasFrame_) compose = UpdatePopups();
     } catch (const winrt::hresult_error& e) {
       Log("Window '{}': capture error: {}", WideToUtf8(name_), WideToUtf8(e.message()));
       StopCapture();
     }
   }
 
-  if (hasFrame_ && texture_) return texture_.get();
-  return Placeholder(changed);
+  if (!hasFrame_ || !texture_) return Placeholder(changed);
+  const bool overlay =
+      std::any_of(popups_.begin(), popups_.end(), [](const Popup& p) { return p.texture != nullptr; });
+  changed |= compose;
+  if (!overlay) {
+    composed_ = nullptr;
+    return texture_.get();
+  }
+  if (changed || !composed_) {
+    D3D11_TEXTURE2D_DESC td{}, cd{};
+    texture_->GetDesc(&td);
+    if (composed_) composed_->GetDesc(&cd);
+    if (td.Width != cd.Width || td.Height != cd.Height)
+      composed_ = d3d_.CreateTexture(td.Width, td.Height, nullptr, true);
+    if (!composed_) return texture_.get();
+    d3d_.Context()->CopyResource(composed_.get(), texture_.get());
+    for (auto p = popups_.rbegin(); p != popups_.rend(); ++p)  // topmost last
+      if (p->texture) d3d_.BlendAt(composed_.get(), p->texture.get(), p->x, p->y);
+  }
+  return composed_.get();
 }
