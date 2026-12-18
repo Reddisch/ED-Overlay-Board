@@ -415,4 +415,4 @@ Fan-Werkzeug und steht in keiner Verbindung zu Frontier Developments, Valve, Khr
 Inspiriert von OpenKneeboard, aber eigenständig entwickelt.
 
 Entstanden mit Hilfe von KI: Der Quellcode, die Texte und der Installer wurden zusammen mit
-Claude (Anthropic) geschrieben; Idee, Anforderungen, Tests und Veröffentlichung: Andreas Rettig.
+Claude (Anthropic) geschrieben; Idee, Anforderungen, Tests und Veröffentlichung: Reddisch.

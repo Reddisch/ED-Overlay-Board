@@ -413,4 +413,4 @@ is not affiliated with Frontier Developments, Valve, Khronos or Virtual Desktop.
 Inspired by OpenKneeboard, but developed independently.
 
 Made with the help of AI: the source code, the texts and the installer were written together with
-Claude (Anthropic); idea, requirements, testing and publishing: Andreas Rettig.
+Claude (Anthropic); idea, requirements, testing and publishing: Reddisch.

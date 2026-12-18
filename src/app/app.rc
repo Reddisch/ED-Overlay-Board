@@ -13,7 +13,7 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "Andreas Rettig"
+      VALUE "CompanyName", "Reddisch"
       VALUE "FileDescription", "ED Overlay Board"
       VALUE "FileVersion", EDOB_VERSION
       VALUE "InternalName", "EDOverlayBoard"
