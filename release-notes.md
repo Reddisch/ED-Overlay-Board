@@ -1,16 +1,12 @@
-## Neu in 0.10.1
+## Neu in 0.11.0
 
-**Behoben: Controller zusammen mit der Frame Generation von OFXR.** Mit Eye-Tracking (z. B. Steam Frame) meldet der
-Foveated-Layer von OFXR nach 30 Frames eigene Blick-Aktionen an. Eine OpenXR-Session nimmt Aktionen aber nur einmal
-an, deshalb scheiterte die eigene Anmeldung des Layers nach etwa 5 Sekunden: Overlay sichtbar, Controller tot. In
-Elite meldet der Layer seine Controller-Aktionen jetzt schon nach wenigen Frames an, und OFXR hängt seine
-Blick-Aktionen daran an. Danke an nabel0 fürs Melden und Testen!
+**Menüs gespiegelter Programme sind jetzt in VR sichtbar und anklickbar.** Wer im Browser einen Favoriten-Ordner
+anklickte, öffnete ihn zwar, sah ihn in VR aber nicht: Windows zeigt Menüs als eigene Fenster, und gespiegelt wurde
+nur das Hauptfenster. Jetzt erscheinen Favoriten-Ordner samt Unterordnern, Menüs, Auswahllisten und Dialoge mit im
+Bild und nehmen Klicks an. Ragt ein Menü über das Programmfenster hinaus, wird es ins Bild geschoben, soweit es
+hineinpasst. Danke an VD für den Hinweis!
 
-**Wichtig, Reihenfolge der API-Layer:** ED Overlay Board muss **über** OFXR liegen. Liegt ein Frame-Generation-Layer
-darüber, stellt er die Session auf D3D12 um, und das Overlay kann nicht angezeigt werden. Das gilt derzeit auch für
-VectorXR. Der Layer schreibt das jetzt klar in sein Log.
-
-Der Layer ist neu: **Elite nach dem Update einmal neu starten.**
+Getestet mit Chrome. Firefox nimmt die Klicks aus VR nicht an, das gilt auch für normale Knöpfe.
 
 **Installation:** `EDOverlayBoard-Setup-<Version>.exe` herunterladen und ausführen. Meldet Windows
 „Der Computer wurde durch Windows geschützt“: **Weitere Informationen** → **Trotzdem ausführen**.
@@ -19,19 +15,15 @@ Quellcode gebaut.
 
 ---
 
-## New in 0.10.1
+## New in 0.11.0
 
-**Fixed: controllers together with OFXR frame generation.** With eye tracking (e.g. Steam Frame), OFXR's foveated
-layer attaches its own eye gaze actions after 30 frames. An OpenXR session accepts actions only once, so the layer's
-own attach after about 5 seconds failed: overlay visible, controllers dead. In Elite the layer now attaches its
-controller actions after a few frames, and OFXR adds its eye gaze actions to that. Thanks to nabel0 for reporting
-and testing!
+**Menus of mirrored programs are now visible and clickable in VR.** Clicking a bookmark folder in a browser did open
+it, but you couldn't see it in VR: Windows shows menus as windows of their own, and only the main window was mirrored.
+Now bookmark folders and their subfolders, menus, drop-down lists and dialogs appear in the picture and accept clicks.
+If a menu reaches beyond the program window, it is moved into the picture as far as it fits. Thanks to VD for the
+feedback!
 
-**Important, API layer order:** ED Overlay Board must be **above** OFXR. If a frame generation layer sits above it,
-it switches the session to D3D12 and the overlay can't be shown. This currently also applies to VectorXR. The layer
-now says so clearly in its log.
-
-The layer is new: **restart Elite once after the update.**
+Tested with Chrome. Firefox does not accept clicks from VR, and that includes normal buttons.
 
 **Installation:** download and run `EDOverlayBoard-Setup-<version>.exe`. If Windows says
 "Windows protected your PC": **More info** → **Run anyway**. The installer has no paid code signing

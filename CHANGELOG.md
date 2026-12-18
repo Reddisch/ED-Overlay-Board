@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0
+
+- Mirrored program windows: menus, bookmark folders, drop-down lists and dialogs are visible and clickable in VR.
+  On Windows they are windows of their own, so they were missing in the capture and clicks on them hit the program
+  window behind. A menu that reaches beyond the program window is moved inside as far as it fits. Tested with
+  Chrome (bookmark folder, subfolder) and WinForms (menu, combo box, modal dialog)
+
 ## 0.10.1
 
 - Fix: controllers did not work together with OFXR frame generation.
