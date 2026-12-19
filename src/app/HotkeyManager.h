@@ -2,10 +2,12 @@
 
 #include <windows.h>
 
+#include <set>
 #include <string>
 #include <vector>
 
-// System-wide keyboard shortcuts via RegisterHotKey. WM_HOTKEY is posted to the
+// Keyboard shortcuts via RegisterHotKey: while registered, no other program gets these keys (App
+// therefore registers them only while the game has the focus, unless set otherwise). WM_HOTKEY is posted to the
 // thread's message queue with wParam = id.
 class HotkeyManager {
  public:
@@ -18,4 +20,5 @@ class HotkeyManager {
 
  private:
   std::vector<int> ids_;
+  std::set<std::string> reported_;  // failures already logged (hotkeys are registered again and again)
 };

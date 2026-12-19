@@ -22,17 +22,16 @@ using namespace std::chrono_literals;
 
 namespace {
 
-std::wstring ProcessFileName(HWND hwnd) {
-  DWORD pid = 0;
-  GetWindowThreadProcessId(hwnd, &pid);
-  HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-  if (!proc) return {};
-  wchar_t buf[MAX_PATH * 2]{};
-  DWORD size = static_cast<DWORD>(std::size(buf));
-  std::wstring result;
-  if (QueryFullProcessImageNameW(proc, 0, buf, &size)) result = std::filesystem::path(buf).filename().wstring();
-  CloseHandle(proc);
-  return result;
+// "Compass; Map" -> {"Compass", "Map"}
+std::vector<std::wstring> SplitTexts(const std::wstring& s) {
+  std::vector<std::wstring> out;
+  for (size_t pos = 0; pos <= s.size();) {
+    const size_t end = std::min(s.find(L';', pos), s.size());
+    const size_t b = s.find_first_not_of(L" \t", pos);
+    if (b < end) out.push_back(s.substr(b, s.find_last_not_of(L" \t", end - 1) - b + 1));
+    pos = end + 1;
+  }
+  return out;
 }
 
 bool IsCandidateWindow(HWND hwnd) {
@@ -77,6 +76,7 @@ WindowCaptureSource::WindowCaptureSource(D3D& d3d, const WindowConfig& cfg)
       name_(Utf8ToWide(cfg.name)),
       title_(Utf8ToWide(cfg.titleContains)),
       process_(Utf8ToWide(cfg.processName)),
+      excludes_(SplitTexts(Utf8ToWide(cfg.titleExcludes))),
       hideTitleBar_(cfg.hideTitleBar),
       hasCrop_(cfg.hasCrop),
       captureCursor_(cfg.captureCursor) {
@@ -87,6 +87,10 @@ WindowCaptureSource::WindowCaptureSource(D3D& d3d, const WindowConfig& cfg)
 }
 
 WindowCaptureSource::~WindowCaptureSource() { StopCapture(); }
+
+bool WindowCaptureSource::Excluded(const std::wstring& title) const {
+  return std::any_of(excludes_.begin(), excludes_.end(), [&](const auto& e) { return ContainsI(title, e); });
+}
 
 HWND WindowCaptureSource::FindTarget() const {
   if (title_.empty() && process_.empty()) return nullptr;
@@ -103,6 +107,7 @@ HWND WindowCaptureSource::FindTarget() const {
         GetWindowTextW(hwnd, title, static_cast<int>(std::size(title)));
         if (title[0] == 0) return TRUE;
         if (!c.self->title_.empty() && !ContainsI(title, c.self->title_)) return TRUE;
+        if (c.self->Excluded(title)) return TRUE;
         if (!c.self->process_.empty() && !ContainsI(ProcessFileName(hwnd), c.self->process_)) return TRUE;
         c.found = hwnd;
         return FALSE;
@@ -681,6 +686,18 @@ ID3D11Texture2D* WindowCaptureSource::Update(bool& changed) {
   if (capture_.session && !IsWindow(hwnd_)) {
     Log("Window '{}': target window closed", WideToUtf8(name_));
     StopCapture();
+  }
+
+  // Programs often set the final title only after their window has appeared.
+  if (capture_.session && !excludes_.empty() && std::chrono::steady_clock::now() >= nextTitleCheck_) {
+    nextTitleCheck_ = std::chrono::steady_clock::now() + 1s;
+    wchar_t title[512]{};
+    GetWindowTextW(hwnd_, title, static_cast<int>(std::size(title)));
+    if (Excluded(title)) {
+      Log("Window '{}': \"{}\" is excluded by its title now", WideToUtf8(name_), WideToUtf8(title));
+      StopCapture();
+      nextSearch_ = {};
+    }
   }
 
   if (!capture_.session) {

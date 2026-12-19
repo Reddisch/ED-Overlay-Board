@@ -255,6 +255,7 @@ Alles lässt sich im Einstellungsfenster einstellen; die Datei muss man nicht vo
 | `mirrorWidth` / `mirrorHeight` | Größe des Zuschauerbilds in Pixeln (Standard 1920 x 1080) |
 | `mirrorZoom` | 1.0 = so weit wie das Spielbild reicht, größer = kleinerer Ausschnitt (weniger verzerrte Ränder) |
 | `onlyInGame` | `true` (Standard): Fenster erst im Spiel (nicht im Hauptmenü / beim Laden); das VR-Menü geht immer |
+| `hotkeysOnlyInGame` | `true` (Standard): Tastatur-Hotkeys nur, wenn das Spiel den Fokus hat; `false` = systemweit |
 | `headAim` | `true`: mit dem Kopf zielen (Blickmitte), Trigger / Kneifen klickt, Fenster greifen / verschieben weiter mit der Hand |
 | `pointerSmoothing` | VR-Zeiger: 0 = roh, 1 = stärkste Glättung + Strahl beim Klicken festhalten (Handtracking: 0.5-0.8) |
 | `showSoundVolume` | Lautstärke des Ein-/Ausblendgeräuschs (passend zum Effekt des Fensters), 0 = aus |
@@ -274,6 +275,7 @@ Alles lässt sich im Einstellungsfenster einstellen; die Datei muss man nicht vo
 | `type` | `window` oder `images` |
 | `processName` | (window) Prozessname, z. B. `EDDiscovery.exe`, `EDMarketConnector.exe`, `msedge.exe` |
 | `titleContains` | (window) Teil des Fenstertitels (Groß-/Kleinschreibung egal) |
+| `titleExcludes` | (window) Fenster mit diesem Text im Titel übergehen (Groß-/Kleinschreibung egal), mehrere mit `;` trennen |
 | `hideTitleBar` | (window) nur den Inhaltsbereich zeigen – ohne Titelleiste und Rahmen |
 | `trim` | (window) zusätzlich Ränder abschneiden `[links, oben, rechts, unten]` in Pixeln |
 | `crop` | (window) Ausschnitt `[x, y, breite, höhe]` in Pixeln, z. B. um Browser-Leisten abzuschneiden |
@@ -314,7 +316,8 @@ Das gespiegelte Fenster darf hinter dem Spiel liegen, aber **nicht minimiert** s
 
 - **Tastatur:** `"key": "Ctrl+Alt+Numpad5"` – Modifier `Ctrl`, `Alt`, `Shift`, `Win`; Tasten `A`–`Z`, `0`–`9`,
   `F1`–`F24`, `Numpad0`–`Numpad9`, `NumpadAdd`, `Home`, `End`, `PageUp`, `Insert`, `Pause`, …
-  Systemweit registriert, funktioniert also auch, wenn Elite den Fokus hat.
+  Wirkt, solange das Spiel den Fokus hat; in anderen Programmen funktionieren die Tasten normal. Mit
+  `"hotkeysOnlyInGame": false` wirken die Hotkeys systemweit, andere Programme bekommen diese Tasten dann nicht.
 - **Joystick:** `"joystick": "<Teil des Gerätenamens>", "button": <Nummer>`. Namen und Nummern anzeigen:
   ```
   EDOverlayBoard.exe --joysticks

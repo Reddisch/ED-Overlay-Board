@@ -32,6 +32,20 @@ inline bool ContainsI(const std::wstring& haystack, const std::wstring& needle) 
   return ToLower(haystack).find(ToLower(needle)) != std::wstring::npos;
 }
 
+// exe file name of the process a window belongs to ("" = not accessible)
+inline std::wstring ProcessFileName(HWND hwnd) {
+  DWORD pid = 0;
+  GetWindowThreadProcessId(hwnd, &pid);
+  HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (!proc) return {};
+  wchar_t buf[MAX_PATH * 2]{};
+  DWORD size = static_cast<DWORD>(std::size(buf));
+  std::wstring result;
+  if (QueryFullProcessImageNameW(proc, 0, buf, &size)) result = std::filesystem::path(buf).filename().wstring();
+  CloseHandle(proc);
+  return result;
+}
+
 inline std::filesystem::path ExeDir() {
   wchar_t buf[MAX_PATH * 4]{};
   GetModuleFileNameW(nullptr, buf, static_cast<DWORD>(std::size(buf)));

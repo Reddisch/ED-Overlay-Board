@@ -95,13 +95,14 @@ std::string HotkeyManager::Format(UINT modifiers, UINT vk) {
 bool HotkeyManager::Register(int id, const std::string& spec) {
   UINT mods = 0, vk = 0;
   if (!Parse(spec, mods, vk)) {
-    Log("Hotkey: cannot parse \"{}\"", spec);
+    if (reported_.insert(spec).second) Log("Hotkey: cannot parse \"{}\"", spec);
     return false;
   }
   if (!RegisterHotKey(nullptr, id, mods | MOD_NOREPEAT, vk)) {
-    Log("Hotkey: \"{}\" is already in use by another program", spec);
+    if (reported_.insert(spec).second) Log("Hotkey: \"{}\" is already in use by another program", spec);
     return false;
   }
+  reported_.erase(spec);
   ids_.push_back(id);
   return true;
 }

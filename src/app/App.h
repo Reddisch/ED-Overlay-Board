@@ -106,6 +106,8 @@ class App {
   void Tick();
   void Execute(const BindingConfig& b);
   void RegisterBindings();
+  void RegisterHotkeys();
+  void UpdateHotkeyFocus();  // hotkeys only while the game has the focus
   void RebuildSlots();
   std::unique_ptr<ContentSource> MakeSource(const WindowConfig& c);
   bool Publish(Slot& s, ID3D11Texture2D* src);
@@ -130,6 +132,10 @@ class App {
   WindowConfig menuCfg_;
   D3D d3d_;
   HotkeyManager hotkeys_;
+  bool hotkeysActive_ = false;
+  HWND foreground_ = nullptr;  // last seen foreground window + whether it is the game
+  bool gameFocused_ = false;
+  DWORD gamePid_ = 0;          // process the layer runs in (0 = no VR connection)
   JoystickManager joysticks_;
   KeyboardCapture keyboard_;
   ShipTracker ships_;

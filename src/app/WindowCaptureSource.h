@@ -75,6 +75,7 @@ class WindowCaptureSource : public ContentSource {
   void SwipeTo(POINT screen);
   void UpdateFling();
   HWND FindTarget() const;
+  bool Excluded(const std::wstring& title) const;
   bool StartCapture(HWND hwnd);
   void StopCapture();
   ID3D11Texture2D* Placeholder(bool& changed);
@@ -87,6 +88,8 @@ class WindowCaptureSource : public ContentSource {
 
   D3D& d3d_;
   std::wstring name_, title_, process_;
+  std::vector<std::wstring> excludes_;  // windows with one of these texts in the title are skipped
+  std::chrono::steady_clock::time_point nextTitleCheck_{};
   bool hideTitleBar_ = false;
   int trim_[4]{};
   bool hasCrop_ = false;

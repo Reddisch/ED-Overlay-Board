@@ -402,6 +402,7 @@ void SettingsWindow::DrawWindowsTab() {
         if (ImGui::Selectable(label.c_str())) {
           w.processName = info.process;
           w.titleContains.clear();
+          w.titleExcludes.clear();
           if (w.name.rfind("Fenster ", 0) == 0 || w.name.rfind("Window ", 0) == 0)
             w.name = std::filesystem::path(info.process).stem().string();
           app_.ConfigChanged(false);
@@ -413,6 +414,13 @@ void SettingsWindow::DrawWindowsTab() {
     if (ImGui::IsItemDeactivatedAfterEdit()) app_.ConfigChanged(false);
     ImGui::SetItemTooltip("%s", T("Optional. Nötig, wenn das Programm mehrere Fenster hat.",
                                   "Optional. Needed when the program has several windows."));
+    ImGui::InputText(T("Fenstertitel enthält nicht###titlenot", "Window title does not contain###titlenot"),
+                     &w.titleExcludes);
+    if (ImGui::IsItemDeactivatedAfterEdit()) app_.ConfigChanged(false);
+    ImGui::SetItemTooltip("%s", T("Optional. Fenster mit diesem Text im Titel werden übergangen, mehrere Texte mit ; trennen.\n"
+                                  "Beispiel: \"Navigation\" zeigen, aber nicht \"Navigation - Compass\": hier Compass eintragen.",
+                                  "Optional. Windows with this text in the title are skipped, separate several texts with ;\n"
+                                  "Example: show \"Navigation\" but not \"Navigation - Compass\": enter Compass here."));
     if (ImGui::Checkbox(T("Titelleiste und Rahmen ausblenden###notitle", "Hide title bar and border###notitle"),
                         &w.hideTitleBar))
       app_.ConfigChanged(false);
@@ -540,11 +548,19 @@ void SettingsWindow::DrawWindowsTab() {
 
 void SettingsWindow::DrawBindingsTab() {
   auto& cfg = app_.Config();
-  ImGui::TextWrapped("%s", T("Tastenkombinationen gelten systemweit, auch wenn Elite im Vordergrund ist. Joystick-Tasten "
-                             "werden nicht exklusiv gelesen: dieselbe Taste kann in Elite z. B. auf \"HMD zurücksetzen\" "
+  ImGui::TextWrapped("%s", T("Joystick-Tasten wirken immer und werden "
+                             "nicht exklusiv gelesen: dieselbe Taste kann in Elite z. B. auf \"HMD zurücksetzen\" "
                              "liegen.",
-                             "Key combinations work system-wide, also while Elite is in the foreground. Joystick buttons "
+                             "Joystick buttons always work and "
                              "are not read exclusively: the same button can also be bound in Elite, e.g. to \"Reset HMD\"."));
+  if (ImGui::Checkbox(T("Tastatur-Hotkeys nur, wenn das Spiel den Fokus hat###hotkeyfocus",
+                        "Keyboard hotkeys only while the game has the focus###hotkeyfocus"),
+                      &cfg.hotkeysOnlyInGame))
+    app_.ConfigChanged(false);
+  ImGui::SetItemTooltip("%s", T("An: In anderen Programmen funktionieren die Tasten ganz normal.\n"
+                                "Aus: Die Hotkeys wirken überall, andere Programme bekommen diese Tasten dann nicht.",
+                                "On: the keys work as usual in other programs.\n"
+                                "Off: the hotkeys work everywhere, other programs do not get these keys."));
   ImGui::Spacing();
 
   int remove = -1;

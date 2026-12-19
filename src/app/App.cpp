@@ -167,7 +167,6 @@ void App::RebuildSlots() {
 }
 
 void App::RegisterBindings() {
-  hotkeys_.UnregisterAll();
   joysticks_.ClearBindings();
   int keys = 0, buttons = 0;
   std::vector<KeyboardCapture::Hotkey> captureKeys;  // hotkeys still work while the keyboard is captured
@@ -176,14 +175,40 @@ void App::RegisterBindings() {
     const int id = static_cast<int>(i);
     if (KeyboardCapture::Hotkey hk{0, 0, id + 1}; !b.key.empty() && HotkeyManager::Parse(b.key, hk.modifiers, hk.vk))
       captureKeys.push_back(hk);
-    if (!b.key.empty() && !keyLearning_ && hotkeys_.Register(id + 1, b.key)) ++keys;
+    if (!b.key.empty()) ++keys;
     if (!b.buttons.empty()) {
       joysticks_.AddBinding(id, b.joystick, b.buttons);
       ++buttons;
     }
   }
   keyboard_.SetHotkeys(std::move(captureKeys));
+  RegisterHotkeys();
   Log("Bindings: {} key(s), {} joystick button(s)", keys, buttons);
+}
+
+void App::RegisterHotkeys() {
+  hotkeys_.UnregisterAll();
+  if (!hotkeysActive_ || keyLearning_) return;
+  for (size_t i = 0; i < cfg_.bindings.size(); ++i)
+    if (const auto& key = cfg_.bindings[i].key; !key.empty()) hotkeys_.Register(static_cast<int>(i) + 1, key);
+}
+
+// A registered hotkey is taken away from all other programs. A plain key such as Home would be
+// unusable at the desktop, so the hotkeys are given back while another program has the focus.
+void App::UpdateHotkeyFocus() {
+  const DWORD gamePid = vrStatus_.connected ? mirrorSource_.pid : 0;
+  // no foreground window for a moment while the focus changes: keep the last state
+  if (HWND fg = GetForegroundWindow(); fg && (fg != foreground_ || gamePid != gamePid_)) {
+    foreground_ = fg;
+    gamePid_ = gamePid;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    gameFocused_ = (gamePid != 0 && pid == gamePid) || ContainsI(ProcessFileName(fg), L"EliteDangerous");
+  }
+  const bool active = !cfg_.hotkeysOnlyInGame || gameFocused_;
+  if (active == hotkeysActive_) return;
+  hotkeysActive_ = active;
+  RegisterHotkeys();
 }
 
 void App::ConfigChanged(bool structural) {
@@ -223,6 +248,7 @@ void App::PlacementEdited(int window) {
 // Main loop
 
 void App::Tick() {
+  UpdateHotkeyFocus();
   std::vector<int> fired;
   MSG msg;
   while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {

@@ -253,6 +253,7 @@ Everything can be set in the settings window; you do not need to edit the file b
 | `mirrorWidth` / `mirrorHeight` | size of the spectator picture in pixels (default 1920 x 1080) |
 | `mirrorZoom` | 1.0 = as wide as the game picture allows, larger = smaller section (less distorted edges) |
 | `onlyInGame` | `true` (default): windows only appear once in the game (not in the main menu / while loading); the VR menu always works |
+| `hotkeysOnlyInGame` | `true` (default): keyboard hotkeys only while the game has the focus; `false` = system-wide |
 | `headAim` | `true`: aim with the head (center of the view), trigger / pinch clicks, the hand still grabs / moves windows |
 | `pointerSmoothing` | VR pointer: 0 = raw, 1 = strongest smoothing + holding the ray while clicking (hand tracking: 0.5-0.8) |
 | `showSoundVolume` | volume of the show / hide sound (matches the window's effect), 0 = off |
@@ -272,6 +273,7 @@ Everything can be set in the settings window; you do not need to edit the file b
 | `type` | `window` or `images` |
 | `processName` | (window) process name, e.g. `EDDiscovery.exe`, `EDMarketConnector.exe`, `msedge.exe` |
 | `titleContains` | (window) part of the window title (case-insensitive) |
+| `titleExcludes` | (window) skip windows with this text in the title (case-insensitive), several separated by `;` |
 | `hideTitleBar` | (window) show only the content area – without title bar and border |
 | `trim` | (window) additionally cut off edges `[left, top, right, bottom]` in pixels |
 | `crop` | (window) region `[x, y, width, height]` in pixels, e.g. to cut off browser bars |
@@ -312,7 +314,8 @@ The mirrored window may be behind the game but must **not be minimized**.
 
 - **Keyboard:** `"key": "Ctrl+Alt+Numpad5"` – modifiers `Ctrl`, `Alt`, `Shift`, `Win`; keys `A`–`Z`, `0`–`9`,
   `F1`–`F24`, `Numpad0`–`Numpad9`, `NumpadAdd`, `Home`, `End`, `PageUp`, `Insert`, `Pause`, …
-  Registered system-wide, so it also works while Elite has the focus.
+  Works while the game has the focus; in other programs the keys behave as usual. With
+  `"hotkeysOnlyInGame": false` the hotkeys work system-wide, and other programs no longer get these keys.
 - **Joystick:** `"joystick": "<part of the device name>", "button": <number>`. To show names and numbers:
   ```
   EDOverlayBoard.exe --joysticks

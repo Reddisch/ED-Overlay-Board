@@ -15,6 +15,7 @@ struct WindowConfig {
 
   // type == "window"
   std::string titleContains;  // case-insensitive substring of the window title
+  std::string titleExcludes;  // skip windows whose title contains this (several: separated by ";")
   std::string processName;    // e.g. "EDCoPilotGUI" (case-insensitive substring of the exe name)
   bool hideTitleBar = false;  // capture only the client area (no title bar / borders)
   int trim[4]{};              // cut off left, top, right, bottom (pixels, after hideTitleBar)
@@ -85,6 +86,7 @@ struct AppConfig {
   bool lookToShow = true;      // windows only appear when looking towards them
   float lookMarginDeg = 10.0f; // extra angle around a window that still counts as looking at it
   bool onlyInGame = true;         // windows (not the VR menu) only while in the game, not in the main menu
+  bool hotkeysOnlyInGame = true;  // keyboard hotkeys only while the game has the focus (false = system-wide)
   bool headAim = false;           // VR pointer follows the view center, the hand only clicks / grabs
   float pointerSmoothing = 0.5f;  // VR pointer: 0 = raw, 1 = strongest smoothing (for hand tracking)
   float sharpness = 1.0f;      // 1 = smooth (anti-aliased), 1.5-2 = sharper but may shimmer

@@ -27,7 +27,7 @@ json Vec3Json(const Vec3& v, double step) { return json::array({Round(v.x, step)
 }  // namespace
 
 std::string WindowConfig::SourceKey() const {
-  std::string k = type + "|" + processName + "|" + titleContains + "|" + (hideTitleBar ? "1" : "0") + "|" +
+  std::string k = type + "|" + processName + "|" + titleContains + "|" + titleExcludes + "|" + (hideTitleBar ? "1" : "0") + "|" +
                   (captureCursor ? "1" : "0") + "|" + folder;
   for (int v : trim) k += "|" + std::to_string(v);
   if (hasCrop)
@@ -80,6 +80,7 @@ bool AppConfig::Load(const std::filesystem::path& path) {
       pointerSmoothing = s.value("pointerSmoothing", pointerSmoothing);
       headAim = s.value("headAim", headAim);
       onlyInGame = s.value("onlyInGame", onlyInGame);
+      hotkeysOnlyInGame = s.value("hotkeysOnlyInGame", hotkeysOnlyInGame);
       menuWidth = s.value("menuWidth", menuWidth);
       language = s.value("language", language);
       perShipLayouts = s.value("perShipLayouts", perShipLayouts);
@@ -111,6 +112,7 @@ bool AppConfig::Load(const std::filesystem::path& path) {
       c.name = w.value("name", c.name);
       c.type = w.value("type", c.type);
       c.titleContains = w.value("titleContains", "");
+      c.titleExcludes = w.value("titleExcludes", "");
       c.processName = w.value("processName", "");
       c.hideTitleBar = w.value("hideTitleBar", false);
       if (w.contains("trim") && w["trim"].is_array() && w["trim"].size() == 4)
@@ -191,6 +193,7 @@ bool AppConfig::Save() {
   s["pointerSmoothing"] = Round(pointerSmoothing, 0.01);
   s["headAim"] = headAim;
   s["onlyInGame"] = onlyInGame;
+  s["hotkeysOnlyInGame"] = hotkeysOnlyInGame;
   s["menuWidth"] = Round(menuWidth, 0.001);
   if (!language.empty()) s["language"] = language;
   s["perShipLayouts"] = perShipLayouts;
@@ -207,6 +210,7 @@ bool AppConfig::Save() {
     if (c.type == "window") {
       if (!c.processName.empty()) w["processName"] = c.processName;
       if (!c.titleContains.empty()) w["titleContains"] = c.titleContains;
+      if (!c.titleExcludes.empty()) w["titleExcludes"] = c.titleExcludes;
       w["hideTitleBar"] = c.hideTitleBar;
       if (c.trim[0] || c.trim[1] || c.trim[2] || c.trim[3])
         w["trim"] = json::array({c.trim[0], c.trim[1], c.trim[2], c.trim[3]});
