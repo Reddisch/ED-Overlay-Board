@@ -1,12 +1,15 @@
-## Neu in 0.11.0
+## Neu in 0.12.0
 
-**Menüs gespiegelter Programme sind jetzt in VR sichtbar und anklickbar.** Wer im Browser einen Favoriten-Ordner
-anklickte, öffnete ihn zwar, sah ihn in VR aber nicht: Windows zeigt Menüs als eigene Fenster, und gespiegelt wurde
-nur das Hauptfenster. Jetzt erscheinen Favoriten-Ordner samt Unterordnern, Menüs, Auswahllisten und Dialoge mit im
-Bild und nehmen Klicks an. Ragt ein Menü über das Programmfenster hinaus, wird es ins Bild geschoben, soweit es
-hineinpasst. Danke an VD für den Hinweis!
+**Tastatur-Hotkeys blockieren keine anderen Programme mehr.** Wer z. B. Pos1 oder Ende belegt hatte, konnte diese
+Tasten nirgendwo sonst benutzen, solange ED Overlay Board lief. Jetzt sind die Hotkeys nur aktiv, wenn das Spiel den
+Fokus hat. Wer sie wie bisher überall nutzen möchte, schaltet im Reiter *Tasten* die Option „Tastatur-Hotkeys nur,
+wenn das Spiel den Fokus hat“ aus. Joystick-Tasten wirken weiterhin immer.
 
-Getestet mit Chrome. Firefox nimmt die Klicks aus VR nicht an, das gilt auch für normale Knöpfe.
+**Fenster über den Titel ausschließen.** Das neue Feld „Fenstertitel enthält nicht“ hilft, wenn ein Programm mehrere
+Fenster mit ähnlichen Titeln hat: Für „Elite Navigation“ ohne „Elite Navigation - Compass“ dort `Compass` eintragen.
+Mehrere Begriffe werden mit `;` getrennt.
+
+Danke an kickformoney für beide Hinweise!
 
 **Installation:** `EDOverlayBoard-Setup-<Version>.exe` herunterladen und ausführen. Meldet Windows
 „Der Computer wurde durch Windows geschützt“: **Weitere Informationen** → **Trotzdem ausführen**.
@@ -15,15 +18,18 @@ Quellcode gebaut.
 
 ---
 
-## New in 0.11.0
+## New in 0.12.0
 
-**Menus of mirrored programs are now visible and clickable in VR.** Clicking a bookmark folder in a browser did open
-it, but you couldn't see it in VR: Windows shows menus as windows of their own, and only the main window was mirrored.
-Now bookmark folders and their subfolders, menus, drop-down lists and dialogs appear in the picture and accept clicks.
-If a menu reaches beyond the program window, it is moved into the picture as far as it fits. Thanks to VD for the
-feedback!
+**Keyboard hotkeys no longer block other programs.** If you had bound Home or End, for example, you couldn't use these
+keys anywhere else while ED Overlay Board was running. Now the hotkeys are only active while the game has the focus. To
+use them everywhere as before, switch off "Keyboard hotkeys only while the game has the focus" in the *Bindings* tab.
+Joystick buttons still always work.
 
-Tested with Chrome. Firefox does not accept clicks from VR, and that includes normal buttons.
+**Exclude windows by title.** The new field "Window title does not contain" helps when a program has several windows
+with similar titles: to get "Elite Navigation" but not "Elite Navigation - Compass", enter `Compass` there. Separate
+several texts with `;`.
+
+Thanks to kickformoney for reporting both!
 
 **Installation:** download and run `EDOverlayBoard-Setup-<version>.exe`. If Windows says
 "Windows protected your PC": **More info** → **Run anyway**. The installer has no paid code signing

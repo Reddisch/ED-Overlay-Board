@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+
+- Keyboard hotkeys are only active while the game has the focus. Before, a key such as Home or End bound in ED Overlay
+  Board could not be used in any other program. *Bindings* → *Keyboard hotkeys only while the game has the focus*
+  (`hotkeysOnlyInGame`) switches back to system-wide hotkeys
+- Mirrored program windows: *Window title does not contain* (`titleExcludes`) skips windows by title, e.g. to tell
+  "Elite Navigation" from "Elite Navigation - Compass". Several texts are separated by `;`
+
 ## 0.11.0
 
 - Mirrored program windows: menus, bookmark folders, drop-down lists and dialogs are visible and clickable in VR.
