@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The overlay also works in Direct3D 12 sessions, e.g. when a frame generation layer above ED Overlay Board converts
+  Elite's session. Before, the overlay was switched off there. The spectator mirror is not available in Direct3D 12
+  sessions yet. Tested offline only so far, not with a real headset
+
 ## 0.12.0
 
 - Keyboard hotkeys are only active while the game has the focus. Before, a key such as Home or End bound in ED Overlay

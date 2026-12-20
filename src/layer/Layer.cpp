@@ -69,23 +69,40 @@ XRAPI_ATTR XrResult XRAPI_CALL Hook_xrCreateSession(XrInstance instance, const X
   if (XR_FAILED(r) || instance != g->instance || !createInfo) return r;
 
   const XrGraphicsBindingD3D11KHR* d3d11 = nullptr;
-  for (auto* p = static_cast<const XrBaseInStructure*>(createInfo->next); p; p = p->next)
+  const XrGraphicsBindingD3D12KHR* d3d12 = nullptr;
+  for (auto* p = static_cast<const XrBaseInStructure*>(createInfo->next); p; p = p->next) {
     if (p->type == XR_TYPE_GRAPHICS_BINDING_D3D11_KHR) d3d11 = reinterpret_cast<const XrGraphicsBindingD3D11KHR*>(p);
-  if (!d3d11 || !d3d11->device) {
+    if (p->type == XR_TYPE_GRAPHICS_BINDING_D3D12_KHR) d3d12 = reinterpret_cast<const XrGraphicsBindingD3D12KHR*>(p);
+  }
+  const bool use11 = d3d11 && d3d11->device;
+  const bool use12 = !use11 && d3d12 && d3d12->device && d3d12->queue;
+  if (!use11 && !use12) {
     std::string api;
     for (auto* p = static_cast<const XrBaseInStructure*>(createInfo->next); p; p = p->next)
       api += (api.empty() ? "" : ", ") + std::to_string(static_cast<int>(p->type));
-    Log("Session uses a graphics API other than D3D11 (binding types: {}) - overlay disabled for this game. "
-        "A layer above us (e.g. frame generation) may have converted the session.",
+    Log("Session uses neither D3D11 nor D3D12 (binding types: {}) - overlay disabled for this game.",
         api.empty() ? "-" : api);
     return r;
   }
 
+  if (use12)
+    Log("Session uses D3D12 (the game itself, or a layer above us such as frame generation converted it)");
+
   std::lock_guard lock(g->mutex);
   try {
-    OverlaySession::Params p{&g->next,        g->instance,        createInfo->systemId, *session,
-                             d3d11->device,   &g->actions,        g->handTrackingExt,   g->colorScaleBiasExt,
-                             g->runtimeName,  g->appName};
+    OverlaySession::Params p{};
+    p.next = &g->next;
+    p.instance = g->instance;
+    p.system = createInfo->systemId;
+    p.session = *session;
+    p.device = use11 ? d3d11->device : nullptr;
+    p.device12 = use12 ? d3d12->device : nullptr;
+    p.queue12 = use12 ? d3d12->queue : nullptr;
+    p.actions = &g->actions;
+    p.handTracking = g->handTrackingExt;
+    p.colorScaleBias = g->colorScaleBiasExt;
+    p.runtimeName = g->runtimeName;
+    p.appName = g->appName;
     g->session = std::make_unique<OverlaySession>(p);
   } catch (...) {
     Log("Failed to set up the overlay session");

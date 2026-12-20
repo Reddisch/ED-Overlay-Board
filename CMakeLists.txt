@@ -108,11 +108,12 @@ add_library(EDOverlayBoard_Layer SHARED
   src/layer/Input.cpp
   src/layer/OverlaySession.cpp
   src/layer/Mirror.cpp
+  src/layer/D3D12Bridge.cpp
   src/common/Log.cpp
 )
 target_include_directories(EDOverlayBoard_Layer PRIVATE src/layer src/common "${OXR_DIR}")
 target_compile_definitions(EDOverlayBoard_Layer PRIVATE ${COMMON_DEFS}
-  XR_NO_PROTOTYPES XR_USE_PLATFORM_WIN32 XR_USE_GRAPHICS_API_D3D11)
+  XR_NO_PROTOTYPES XR_USE_PLATFORM_WIN32 XR_USE_GRAPHICS_API_D3D11 XR_USE_GRAPHICS_API_D3D12)
 target_compile_options(EDOverlayBoard_Layer PRIVATE ${COMMON_OPTS})
 target_link_libraries(EDOverlayBoard_Layer PRIVATE d3d11 dxgi d3dcompiler)
 

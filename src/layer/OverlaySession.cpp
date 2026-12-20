@@ -45,6 +45,15 @@ OverlaySession::OverlaySession(const Params& p)
       colorScaleBias_(p.colorScaleBias),
       runtimeName_(p.runtimeName),
       appName_(p.appName) {
+  if (p.device12) {
+    bridge_ = D3D12Bridge::Create(p.device12, p.queue12);
+    if (!bridge_) {
+      Log("No D3D12 bridge - overlay disabled");
+      disabled_ = true;
+      return;
+    }
+    device_ = bridge_->Device11();
+  }
   Init();
 }
 
@@ -118,8 +127,9 @@ void OverlaySession::Init() {
   quads_.reserve(ipc::kMaxWindows * 5 + 4);
   mirrorQuads_.reserve(quads_.capacity());
   colorScales_.reserve(ipc::kMaxWindows + 1);
-  mirror_ = std::make_unique<Mirror>(device_.Get(), context_.Get(), GetCurrentProcessId());
-  Log("Overlay session ready (swapchain format {})", format_);
+  if (!bridge_)  // the game's pictures are D3D12 resources otherwise
+    mirror_ = std::make_unique<Mirror>(device_.Get(), context_.Get(), GetCurrentProcessId());
+  Log("Overlay session ready ({}, swapchain format {})", bridge_ ? "D3D12" : "D3D11", format_);
 }
 
 // ---------------------------------------------------------------------------
@@ -143,16 +153,31 @@ bool OverlaySession::CreateSwapchain(uint32_t w, uint32_t h, Swapchain& sc) {
   }
   uint32_t count = 0;
   next_.xrEnumerateSwapchainImages(sc.handle, 0, &count, nullptr);
-  std::vector<XrSwapchainImageD3D11KHR> imgs(count, {XR_TYPE_SWAPCHAIN_IMAGE_D3D11_KHR});
-  next_.xrEnumerateSwapchainImages(sc.handle, count, &count, reinterpret_cast<XrSwapchainImageBaseHeader*>(imgs.data()));
   sc.images.clear();
-  for (const auto& i : imgs) sc.images.push_back(i.texture);
+  sc.images12.clear();
+  if (bridge_) {
+    std::vector<XrSwapchainImageD3D12KHR> imgs(count, {XR_TYPE_SWAPCHAIN_IMAGE_D3D12_KHR});
+    next_.xrEnumerateSwapchainImages(sc.handle, count, &count,
+                                     reinterpret_cast<XrSwapchainImageBaseHeader*>(imgs.data()));
+    for (const auto& i : imgs) sc.images12.push_back(i.texture);
+    if (!bridge_->CreateTransfer(w, h, sc.transfer)) {
+      Log("Swapchain {}x{}: {}", w, h, bridge_->Error());
+      DestroySwapchain(sc);
+      return false;
+    }
+  } else {
+    std::vector<XrSwapchainImageD3D11KHR> imgs(count, {XR_TYPE_SWAPCHAIN_IMAGE_D3D11_KHR});
+    next_.xrEnumerateSwapchainImages(sc.handle, count, &count,
+                                     reinterpret_cast<XrSwapchainImageBaseHeader*>(imgs.data()));
+    for (const auto& i : imgs) sc.images.push_back(i.texture);
+  }
   sc.width = w;
   sc.height = h;
   return true;
 }
 
 void OverlaySession::DestroySwapchain(Swapchain& sc) {
+  if (bridge_) bridge_->WaitIdle(sc.transfer);  // D3D12: our copy into an image may still be queued
   if (sc.handle != XR_NULL_HANDLE) next_.xrDestroySwapchain(sc.handle);
   sc = {};
 }
@@ -174,8 +199,15 @@ bool OverlaySession::WriteSwapchain(Swapchain& sc, const std::function<void(ID3D
     lastError_ = std::format("xrWaitSwapchainImage failed ({})", static_cast<int>(r));
     return false;
   }
-  if (idx < sc.images.size() && sc.images[idx]) fn(sc.images[idx]);
-  else lastError_ = std::format("swapchain image {} of {} is null", idx, sc.images.size());
+  if (idx < sc.images12.size() && sc.images12[idx]) {
+    bool ok = bridge_->BeginWrite();
+    if (ok) {
+      fn(sc.transfer.tex11.Get());
+      ok = bridge_->CopyToImage(sc.transfer, sc.images12[idx]);
+    }
+    if (!ok) lastError_ = bridge_->Error();
+  } else if (idx < sc.images.size() && sc.images[idx]) fn(sc.images[idx]);
+  else lastError_ = std::format("swapchain image {} of {} is null", idx, sc.images.size() + sc.images12.size());
   XrSwapchainImageReleaseInfo ri{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
   r = next_.xrReleaseSwapchainImage(sc.handle, &ri);
   if (XR_FAILED(r)) {
@@ -285,7 +317,11 @@ void OverlaySession::SyncIpc() {
   s->mirrorTexWidth = mirrorOn ? mirror_->Width() : 0;
   s->mirrorTexHeight = mirrorOn ? mirror_->Height() : 0;
   s->mirrorFrame = mirrorFrame_;
-  strncpy_s(s->mirrorStatus, mirrorOn ? mirror_->Status().c_str() : "off", _TRUNCATE);
+  strncpy_s(s->mirrorStatus,
+            mirrorOn                     ? mirror_->Status().c_str()
+            : mirrorEnabled_ && bridge_ ? "not available in Direct3D 12 sessions yet"
+                                         : "off",
+            _TRUNCATE);
 
   s->layerHeartbeat = now;
   s->layerPid = GetCurrentProcessId();

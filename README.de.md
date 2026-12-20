@@ -113,7 +113,7 @@ Sie zeigt nur dann etwas an, wenn die Begleit-App läuft. App und Layer müssen 
 | Windows 10 (2004+) / 11 | |
 | eine **OpenXR-Runtime** | Virtual Desktop (**VDXR**), SteamVR, Meta/Oculus, WMR, Pimax, Varjo … |
 | Elite Dangerous über **OpenXR** | Elite spricht nur OpenVR – z. B. **OpenComposite** übersetzt OpenVR → OpenXR (oder ein anderer Weg zu OpenXR) |
-| Spiel nutzt **Direct3D 11** | trifft auf Elite Dangerous zu |
+| Spiel nutzt **Direct3D 11** oder **Direct3D 12** | Elite Dangerous: Direct3D 11; Frame-Generation-Programme stellen es teils auf Direct3D 12 um |
 
 ### Elite Dangerous mit OpenComposite einrichten
 
@@ -404,7 +404,7 @@ installer/    Inno-Setup-Skript und Build-Skript für den Installer
 
 ## Roadmap
 
-- Direct3D 12 / Vulkan im Layer (für andere Spiele)
+- Spectator-Fenster in Direct3D-12-Sessions; Vulkan im Layer (für andere Spiele)
 - Rechtsklick und Doppelklick in gespiegelten Fenstern
 - PDF-Seiten als Kneeboard
 - Fenster an Kopf/Hand anheften

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "D3D12Bridge.h"
 #include "GazeIpc.h"
 #include "Input.h"
 #include "Ipc.h"
@@ -25,7 +26,9 @@ class OverlaySession {
     XrInstance instance;
     XrSystemId system;
     XrSession session;
-    ID3D11Device* device;
+    ID3D11Device* device;         // D3D11 session: the game's device
+    ID3D12Device* device12;       // D3D12 session: device + queue, `device` is null
+    ID3D12CommandQueue* queue12;
     InputActions* actions;
     bool handTracking;
     bool colorScaleBias;
@@ -58,6 +61,8 @@ class OverlaySession {
     XrSwapchain handle = XR_NULL_HANDLE;
     uint32_t width = 0, height = 0;
     std::vector<ID3D11Texture2D*> images;
+    std::vector<ID3D12Resource*> images12;  // D3D12 session: these instead, written through `transfer`
+    D3D12Bridge::Transfer transfer;
     ComPtr<ID3D11ShaderResourceView> srv;  // static swapchains: same pixels for the spectator mirror
   };
   struct GameSwapchain {
@@ -183,6 +188,7 @@ class OverlaySession {
   XrInstance instance_;
   XrSystemId system_;
   XrSession session_;
+  std::unique_ptr<D3D12Bridge> bridge_;  // only in a D3D12 session; device_ is its D3D11 device then
   ComPtr<ID3D11Device> device_;
   ComPtr<ID3D11Device1> device1_;
   ComPtr<ID3D11DeviceContext> context_;

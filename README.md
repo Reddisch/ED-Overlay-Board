@@ -113,7 +113,7 @@ It only shows something while the companion app is running. App and layer must b
 | Windows 10 (2004+) / 11 | |
 | an **OpenXR runtime** | Virtual Desktop (**VDXR**), SteamVR, Meta/Oculus, WMR, Pimax, Varjo … |
 | Elite Dangerous via **OpenXR** | Elite only speaks OpenVR – e.g. **OpenComposite** translates OpenVR → OpenXR (or another way to OpenXR) |
-| the game uses **Direct3D 11** | true for Elite Dangerous |
+| the game uses **Direct3D 11** or **Direct3D 12** | Elite Dangerous: Direct3D 11; frame generation tools may convert it to Direct3D 12 |
 
 ### Setting up Elite Dangerous with OpenComposite
 
@@ -402,7 +402,7 @@ installer/    Inno Setup script and installer build script
 
 ## Roadmap
 
-- Direct3D 12 / Vulkan in the layer (for other games)
+- Spectator mirror in Direct3D 12 sessions; Vulkan in the layer (for other games)
 - Right-click and double-click in mirrored windows
 - PDF pages as kneeboard
 - Pin windows to the head/hand
