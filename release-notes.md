@@ -1,15 +1,15 @@
-## Neu in 0.12.0
+## Neu in 0.13.0
 
-**Tastatur-Hotkeys blockieren keine anderen Programme mehr.** Wer z. B. Pos1 oder Ende belegt hatte, konnte diese
-Tasten nirgendwo sonst benutzen, solange ED Overlay Board lief. Jetzt sind die Hotkeys nur aktiv, wenn das Spiel den
-Fokus hat. Wer sie wie bisher überall nutzen möchte, schaltet im Reiter *Tasten* die Option „Tastatur-Hotkeys nur,
-wenn das Spiel den Fokus hat“ aus. Joystick-Tasten wirken weiterhin immer.
+**Das Overlay funktioniert jetzt auch mit Direct3D 12.** Programme zur Frame Generation wie VectorXR stellen Elite auf
+Direct3D 12 um. Bisher schaltete sich das Overlay dann ab. Jetzt sind Fenster, Zeiger und VR-Menü auch dort da, und an
+der Reihenfolge der OpenXR-Layer muss man für VectorXR nichts ändern.
 
-**Fenster über den Titel ausschließen.** Das neue Feld „Fenstertitel enthält nicht“ hilft, wenn ein Programm mehrere
-Fenster mit ähnlichen Titeln hat: Für „Elite Navigation“ ohne „Elite Navigation - Compass“ dort `Compass` eintragen.
-Mehrere Begriffe werden mit `;` getrennt.
+**Auch das Zuschauerfenster für OBS** läuft in Direct3D-12-Sessions.
 
-Danke an kickformoney für beide Hinweise!
+Getestet mit VectorXR 0.21.0 auf einer Quest 3 mit Virtual Desktop (VDXR) und einer NVIDIA-Grafikkarte. Wer andere
+Headsets, Grafikkarten oder Programme nutzt: Rückmeldungen sind willkommen. Mit Direct3D 11 bleibt alles wie bisher.
+
+Danke an nabel0 für den Hinweis, die Logs und die Tests!
 
 **Installation:** `EDOverlayBoard-Setup-<Version>.exe` herunterladen und ausführen. Meldet Windows
 „Der Computer wurde durch Windows geschützt“: **Weitere Informationen** → **Trotzdem ausführen**.
@@ -18,18 +18,18 @@ Quellcode gebaut.
 
 ---
 
-## New in 0.12.0
+## New in 0.13.0
 
-**Keyboard hotkeys no longer block other programs.** If you had bound Home or End, for example, you couldn't use these
-keys anywhere else while ED Overlay Board was running. Now the hotkeys are only active while the game has the focus. To
-use them everywhere as before, switch off "Keyboard hotkeys only while the game has the focus" in the *Bindings* tab.
-Joystick buttons still always work.
+**The overlay now works with Direct3D 12 as well.** Frame generation tools such as VectorXR switch Elite to Direct3D 12.
+Until now the overlay turned itself off in that case. Windows, pointer and VR menu are now available there too, and you
+don't have to change the order of the OpenXR layers for VectorXR.
 
-**Exclude windows by title.** The new field "Window title does not contain" helps when a program has several windows
-with similar titles: to get "Elite Navigation" but not "Elite Navigation - Compass", enter `Compass` there. Separate
-several texts with `;`.
+**The spectator window for OBS** also works in Direct3D 12 sessions.
 
-Thanks to kickformoney for reporting both!
+Tested with VectorXR 0.21.0 on a Quest 3 with Virtual Desktop (VDXR) and an NVIDIA graphics card. If you use another
+headset, graphics card or tool, feedback is welcome. Nothing changes with Direct3D 11.
+
+Thanks to nabel0 for the report, the logs and the testing!
 
 **Installation:** download and run `EDOverlayBoard-Setup-<version>.exe`. If Windows says
 "Windows protected your PC": **More info** → **Run anyway**. The installer has no paid code signing

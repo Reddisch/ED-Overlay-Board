@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 - The overlay also works in Direct3D 12 sessions, e.g. when a frame generation layer above ED Overlay Board converts
   Elite's session. Before, the overlay was switched off there. Tested in VR with VectorXR 0.21.0 frame
