@@ -404,7 +404,7 @@ installer/    Inno-Setup-Skript und Build-Skript für den Installer
 
 ## Roadmap
 
-- Spectator-Fenster in Direct3D-12-Sessions; Vulkan im Layer (für andere Spiele)
+- Vulkan im Layer (für andere Spiele)
 - Rechtsklick und Doppelklick in gespiegelten Fenstern
 - PDF-Seiten als Kneeboard
 - Fenster an Kopf/Hand anheften

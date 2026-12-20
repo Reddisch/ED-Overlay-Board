@@ -24,11 +24,12 @@ Fn SystemFunction(const wchar_t* dll, const char* name) {
   return m ? reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(m, name))) : nullptr;
 }
 
-D3D12_RESOURCE_BARRIER Transition(ID3D12Resource* r, D3D12_RESOURCE_STATES from, D3D12_RESOURCE_STATES to) {
+D3D12_RESOURCE_BARRIER Transition(ID3D12Resource* r, UINT subresource, D3D12_RESOURCE_STATES from,
+                                  D3D12_RESOURCE_STATES to) {
   D3D12_RESOURCE_BARRIER b{};
   b.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
   b.Transition.pResource = r;
-  b.Transition.Subresource = 0;
+  b.Transition.Subresource = subresource;
   b.Transition.StateBefore = from;
   b.Transition.StateAfter = to;
   return b;
@@ -127,14 +128,14 @@ D3D12Bridge::Allocator* D3D12Bridge::FreeAllocator() {
   return &allocators_.back();
 }
 
-bool D3D12Bridge::CreateTransfer(uint32_t width, uint32_t height, Transfer& t) {
+bool D3D12Bridge::CreateTransfer(uint32_t width, uint32_t height, DXGI_FORMAT format, Transfer& t) {
   t = {};
   D3D11_TEXTURE2D_DESC d{};
   d.Width = width;
   d.Height = height;
   d.MipLevels = 1;
   d.ArraySize = 1;
-  d.Format = DXGI_FORMAT_B8G8R8A8_UNORM;  // only copied, so it fits the sRGB swapchain as well
+  d.Format = format;
   d.SampleDesc.Count = 1;
   d.Usage = D3D11_USAGE_DEFAULT;
   d.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
@@ -152,39 +153,51 @@ bool D3D12Bridge::CreateTransfer(uint32_t width, uint32_t height, Transfer& t) {
   return true;
 }
 
-bool D3D12Bridge::BeginWrite() {
+bool D3D12Bridge::Begin11() {
   if (fenceValue_ == 0) return true;
   const HRESULT hr = context11_->Wait(fence11_.Get(), fenceValue_);  // on the GPU, after the last D3D12 copy
   return SUCCEEDED(hr) || Fail("ID3D11DeviceContext4::Wait", hr);
 }
 
-bool D3D12Bridge::CopyToImage(Transfer& t, ID3D12Resource* image) {
-  // record first: nothing is queued yet when this fails
+bool D3D12Bridge::End11() {
+  const HRESULT hr = context11_->Signal(fence11_.Get(), fenceValue_ + 1);
+  if (FAILED(hr)) return Fail("ID3D11DeviceContext4::Signal", hr);
+  ++fenceValue_;
+  context11_->Flush();  // the D3D12 queue may wait for it
+  return true;
+}
+
+bool D3D12Bridge::CopyToImage(Transfer& t, ID3D12Resource* image) { return End11() && Copy(image, 0, t, true); }
+
+bool D3D12Bridge::CopyFromImage(ID3D12Resource* image, uint32_t arrayIndex, Transfer& t) {
+  return Copy(image, arrayIndex * image->GetDesc().MipLevels, t, false);
+}
+
+bool D3D12Bridge::Copy(ID3D12Resource* image, uint32_t subresource, Transfer& t, bool toImage) {
   Allocator* a = FreeAllocator();
   if (!a) return false;
   HRESULT hr = a->allocator->Reset();
   if (FAILED(hr)) return Fail("command allocator Reset", hr);
   hr = list_->Reset(a->allocator.Get(), nullptr);
   if (FAILED(hr)) return Fail("command list Reset", hr);
-  auto toCopy = Transition(image, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COPY_DEST);
-  list_->ResourceBarrier(1, &toCopy);
-  D3D12_TEXTURE_COPY_LOCATION dst{}, src{};
-  dst.pResource = image;
-  dst.Type = src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-  src.pResource = t.tex12.Get();  // COMMON, promoted to COPY_SOURCE for this command list
-  list_->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
-  auto toTarget = Transition(image, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_RENDER_TARGET);
-  list_->ResourceBarrier(1, &toTarget);
+
+  const D3D12_RESOURCE_STATES state = toImage ? D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_COPY_SOURCE;
+  D3D12_TEXTURE_COPY_LOCATION img{}, tex{};
+  img.pResource = image;
+  img.Type = tex.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+  img.SubresourceIndex = subresource;
+  tex.pResource = t.tex12.Get();  // COMMON, promoted to the copy state for this command list
+  auto before = Transition(image, subresource, D3D12_RESOURCE_STATE_RENDER_TARGET, state);
+  list_->ResourceBarrier(1, &before);
+  list_->CopyTextureRegion(toImage ? &img : &tex, 0, 0, 0, toImage ? &tex : &img, nullptr);
+  auto after = Transition(image, subresource, state, D3D12_RESOURCE_STATE_RENDER_TARGET);
+  list_->ResourceBarrier(1, &after);
   hr = list_->Close();
   if (FAILED(hr)) return Fail("command list Close", hr);
 
-  // D3D11 picture finished -> copy on the session's queue -> D3D11 may write again
-  hr = context11_->Signal(fence11_.Get(), fenceValue_ + 1);
-  if (FAILED(hr)) return Fail("ID3D11DeviceContext4::Signal", hr);
-  ++fenceValue_;
-  context11_->Flush();
-  hr = queue_->Wait(fence12_.Get(), fenceValue_);
-  if (FAILED(hr)) return Fail("ID3D12CommandQueue::Wait", hr);
+  // after the last D3D11 step, and before the next one
+  if (fenceValue_ > 0 && FAILED(hr = queue_->Wait(fence12_.Get(), fenceValue_)))
+    return Fail("ID3D12CommandQueue::Wait", hr);
   ID3D12CommandList* lists[] = {list_.Get()};
   queue_->ExecuteCommandLists(1, lists);
   // busy until the signal below, also if it fails (then never reused)

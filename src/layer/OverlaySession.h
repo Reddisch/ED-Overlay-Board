@@ -52,7 +52,9 @@ class OverlaySession {
   // The game's own swapchains (hooked calls): the spectator mirror reads its eye picture.
   void OnSwapchainCreated(XrSwapchain sc, const XrSwapchainCreateInfo& info);
   void OnSwapchainImages(XrSwapchain sc, const XrSwapchainImageD3D11KHR* images, uint32_t count);
+  void OnSwapchainImages(XrSwapchain sc, const XrSwapchainImageD3D12KHR* images, uint32_t count);
   void OnSwapchainAcquired(XrSwapchain sc, uint32_t index);
+  void OnSwapchainReleasing(XrSwapchain sc);  // before the runtime gets the image
   void OnSwapchainReleased(XrSwapchain sc);
   void OnSwapchainDestroyed(XrSwapchain sc);
 
@@ -68,6 +70,7 @@ class OverlaySession {
   struct GameSwapchain {
     int64_t format = 0;
     std::vector<ID3D11Texture2D*> images;
+    std::vector<ID3D12Resource*> images12;  // D3D12 session: these instead
     std::deque<uint32_t> acquired;  // acquired, not yet released (FIFO)
     int64_t released = -1;          // last released image = the one submitted with the frame
   };
@@ -258,6 +261,19 @@ class OverlaySession {
   std::mutex swapchainMutex_;
   std::map<XrSwapchain, GameSwapchain> gameSwapchains_;
   bool forgetMirrorViews_ = false;  // guarded by swapchainMutex_
+  // D3D12 session: the eye picture is copied when the game releases it (later it belongs to the
+  // runtime). Which image that is, the previous frame tells. All guarded by swapchainMutex_.
+  struct EyeCopy {
+    XrSwapchain wanted = XR_NULL_HANDLE;  // null: mirror off
+    uint32_t wantedIndex = 0;             // array slice
+    XrSwapchain swapchain = XR_NULL_HANDLE;  // what `transfer` holds
+    uint32_t arrayIndex = 0;
+    uint32_t width = 0, height = 0;
+    DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    D3D12Bridge::Transfer transfer;
+    std::string error;
+  } eyeCopy_;
+  int eyeCopyMissing_ = 0;  // frames in a row without a matching copy
   std::unique_ptr<Mirror> mirror_;
   std::vector<Mirror::Quad> mirrorQuads_;  // the overlay quads of this frame, for the mirror
   bool mirrorEnabled_ = false;

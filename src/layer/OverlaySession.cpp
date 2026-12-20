@@ -65,6 +65,10 @@ OverlaySession::~OverlaySession() {
   DestroySwapchain(frameGrab_);
   DestroySwapchain(frameKeys_);
   DestroySwapchain(glow_);
+  if (bridge_) {  // a copy out of the game's image may still be queued
+    auto lock = bridge_->Lock();
+    bridge_->WaitIdle(eyeCopy_.transfer);
+  }
   input_.Destroy();
   if (localSpace_ != XR_NULL_HANDLE) next_.xrDestroySpace(localSpace_);
   if (viewSpace_ != XR_NULL_HANDLE) next_.xrDestroySpace(viewSpace_);
@@ -127,8 +131,7 @@ void OverlaySession::Init() {
   quads_.reserve(ipc::kMaxWindows * 5 + 4);
   mirrorQuads_.reserve(quads_.capacity());
   colorScales_.reserve(ipc::kMaxWindows + 1);
-  if (!bridge_)  // the game's pictures are D3D12 resources otherwise
-    mirror_ = std::make_unique<Mirror>(device_.Get(), context_.Get(), GetCurrentProcessId());
+  mirror_ = std::make_unique<Mirror>(device_.Get(), context_.Get(), GetCurrentProcessId());
   Log("Overlay session ready ({}, swapchain format {})", bridge_ ? "D3D12" : "D3D11", format_);
 }
 
@@ -160,7 +163,11 @@ bool OverlaySession::CreateSwapchain(uint32_t w, uint32_t h, Swapchain& sc) {
     next_.xrEnumerateSwapchainImages(sc.handle, count, &count,
                                      reinterpret_cast<XrSwapchainImageBaseHeader*>(imgs.data()));
     for (const auto& i : imgs) sc.images12.push_back(i.texture);
-    if (!bridge_->CreateTransfer(w, h, sc.transfer)) {
+    // only copied, so plain BGRA8 fits the sRGB swapchain as well
+    auto lock = bridge_->Lock();
+    const bool ok = bridge_->CreateTransfer(w, h, DXGI_FORMAT_B8G8R8A8_UNORM, sc.transfer);
+    lock.unlock();
+    if (!ok) {
       Log("Swapchain {}x{}: {}", w, h, bridge_->Error());
       DestroySwapchain(sc);
       return false;
@@ -177,7 +184,10 @@ bool OverlaySession::CreateSwapchain(uint32_t w, uint32_t h, Swapchain& sc) {
 }
 
 void OverlaySession::DestroySwapchain(Swapchain& sc) {
-  if (bridge_) bridge_->WaitIdle(sc.transfer);  // D3D12: our copy into an image may still be queued
+  if (bridge_) {  // D3D12: our copy into an image may still be queued
+    auto lock = bridge_->Lock();
+    bridge_->WaitIdle(sc.transfer);
+  }
   if (sc.handle != XR_NULL_HANDLE) next_.xrDestroySwapchain(sc.handle);
   sc = {};
 }
@@ -200,7 +210,8 @@ bool OverlaySession::WriteSwapchain(Swapchain& sc, const std::function<void(ID3D
     return false;
   }
   if (idx < sc.images12.size() && sc.images12[idx]) {
-    bool ok = bridge_->BeginWrite();
+    auto lock = bridge_->Lock();
+    bool ok = bridge_->Begin11();
     if (ok) {
       fn(sc.transfer.tex11.Get());
       ok = bridge_->CopyToImage(sc.transfer, sc.images12[idx]);
@@ -317,11 +328,7 @@ void OverlaySession::SyncIpc() {
   s->mirrorTexWidth = mirrorOn ? mirror_->Width() : 0;
   s->mirrorTexHeight = mirrorOn ? mirror_->Height() : 0;
   s->mirrorFrame = mirrorFrame_;
-  strncpy_s(s->mirrorStatus,
-            mirrorOn                     ? mirror_->Status().c_str()
-            : mirrorEnabled_ && bridge_ ? "not available in Direct3D 12 sessions yet"
-                                         : "off",
-            _TRUNCATE);
+  strncpy_s(s->mirrorStatus, mirrorOn ? mirror_->Status().c_str() : "off", _TRUNCATE);
 
   s->layerHeartbeat = now;
   s->layerPid = GetCurrentProcessId();
@@ -1136,10 +1143,61 @@ void OverlaySession::OnSwapchainImages(XrSwapchain sc, const XrSwapchainImageD3D
   for (uint32_t i = 0; i < count; ++i) it->second.images.push_back(images[i].texture);
 }
 
+void OverlaySession::OnSwapchainImages(XrSwapchain sc, const XrSwapchainImageD3D12KHR* images, uint32_t count) {
+  std::lock_guard lock(swapchainMutex_);
+  auto it = gameSwapchains_.find(sc);
+  if (it == gameSwapchains_.end()) return;
+  it->second.images12.clear();
+  for (uint32_t i = 0; i < count; ++i) it->second.images12.push_back(images[i].texture);
+}
+
 void OverlaySession::OnSwapchainAcquired(XrSwapchain sc, uint32_t index) {
   std::lock_guard lock(swapchainMutex_);
   auto it = gameSwapchains_.find(sc);
   if (it != gameSwapchains_.end()) it->second.acquired.push_back(index);
+}
+
+void OverlaySession::OnSwapchainReleasing(XrSwapchain sc) {
+  if (!bridge_) return;
+  std::lock_guard lock(swapchainMutex_);
+  EyeCopy& e = eyeCopy_;
+  if (e.wanted != sc || sc == XR_NULL_HANDLE) return;
+  auto it = gameSwapchains_.find(sc);
+  if (it == gameSwapchains_.end() || it->second.acquired.empty()) return;
+  const GameSwapchain& g = it->second;
+  const uint32_t index = g.acquired.front();
+  if (index >= g.images12.size() || !g.images12[index]) return;
+  ID3D12Resource* image = g.images12[index];
+  const D3D12_RESOURCE_DESC d = image->GetDesc();
+  if (d.SampleDesc.Count > 1 || e.wantedIndex >= d.DepthOrArraySize) {
+    e.error = "this kind of game picture is not supported in Direct3D 12 sessions (multisampled)";
+    return;
+  }
+
+  auto gpu = bridge_->Lock();
+  const auto width = static_cast<uint32_t>(d.Width);
+  const auto format = static_cast<DXGI_FORMAT>(g.format);
+  if (!e.transfer.tex11 || e.width != width || e.height != d.Height || e.format != format) {
+    bridge_->WaitIdle(e.transfer);
+    e.swapchain = XR_NULL_HANDLE;
+    forgetMirrorViews_ = true;
+    if (!bridge_->CreateTransfer(width, d.Height, format, e.transfer)) {
+      e.error = std::format("cannot copy the game picture (format {}): {}", g.format, bridge_->Error());
+      e.transfer = {};
+      return;
+    }
+    e.width = width;
+    e.height = d.Height;
+    e.format = format;
+  }
+  if (!bridge_->CopyFromImage(image, e.wantedIndex, e.transfer)) {
+    e.error = "cannot copy the game picture: " + bridge_->Error();
+    e.swapchain = XR_NULL_HANDLE;
+    return;
+  }
+  e.error.clear();
+  e.swapchain = sc;
+  e.arrayIndex = e.wantedIndex;
 }
 
 void OverlaySession::OnSwapchainReleased(XrSwapchain sc) {
@@ -1153,6 +1211,12 @@ void OverlaySession::OnSwapchainReleased(XrSwapchain sc) {
 void OverlaySession::OnSwapchainDestroyed(XrSwapchain sc) {
   std::lock_guard lock(swapchainMutex_);
   if (gameSwapchains_.erase(sc)) forgetMirrorViews_ = true;  // dropped on the render thread (RenderMirror)
+  if (bridge_ && eyeCopy_.swapchain == sc) {  // our copy out of its image may still be queued
+    auto gpu = bridge_->Lock();
+    bridge_->WaitIdle(eyeCopy_.transfer);
+    eyeCopy_.swapchain = XR_NULL_HANDLE;
+  }
+  if (eyeCopy_.wanted == sc) eyeCopy_.wanted = XR_NULL_HANDLE;
 }
 
 void OverlaySession::RenderMirror(const XrFrameEndInfo* info, bool withWindows) {
@@ -1161,6 +1225,14 @@ void OverlaySession::RenderMirror(const XrFrameEndInfo* info, bool withWindows) 
     if (mirror_->Generation()) {
       mirror_->Release();
       Log("Mirror: off");
+    }
+    if (bridge_) {
+      std::lock_guard lock(swapchainMutex_);
+      if (eyeCopy_.wanted != XR_NULL_HANDLE || eyeCopy_.transfer.tex11) {
+        auto gpu = bridge_->Lock();
+        bridge_->WaitIdle(eyeCopy_.transfer);
+        eyeCopy_ = {};
+      }
     }
     mirrorLogged_.clear();
     return;
@@ -1182,6 +1254,7 @@ void OverlaySession::RenderMirror(const XrFrameEndInfo* info, bool withWindows) 
   const XrCompositionLayerProjectionView& v = proj->views[0];  // left eye
 
   Mirror::Eye eye;
+  ComPtr<ID3D11Texture2D> copy;  // D3D12: keeps the copy alive while we draw
   {
     std::lock_guard lock(swapchainMutex_);
     if (forgetMirrorViews_) {  // views onto images of a destroyed swapchain
@@ -1189,15 +1262,27 @@ void OverlaySession::RenderMirror(const XrFrameEndInfo* info, bool withWindows) 
       forgetMirrorViews_ = false;
     }
     auto it = gameSwapchains_.find(v.subImage.swapchain);
-    if (it == gameSwapchains_.end() || it->second.released < 0 ||
-        it->second.released >= static_cast<int64_t>(it->second.images.size())) {
+    const bool known = it != gameSwapchains_.end();
+    if (known && bridge_) {
+      eyeCopy_.wanted = v.subImage.swapchain;
+      eyeCopy_.wantedIndex = v.subImage.imageArrayIndex;
+      if (eyeCopy_.swapchain != eyeCopy_.wanted || eyeCopy_.arrayIndex != eyeCopy_.wantedIndex) {
+        // normal for a frame when the mirror starts or the game changes its swapchain
+        if (!eyeCopy_.error.empty() || ++eyeCopyMissing_ > 60)
+          status(eyeCopy_.error.empty() ? "waiting for the game picture" : eyeCopy_.error);
+        return;
+      }
+      eyeCopyMissing_ = 0;
+      copy = eyeCopy_.transfer.tex11;
+    } else if (!known || it->second.released < 0 ||
+               it->second.released >= static_cast<int64_t>(it->second.images.size())) {
       status("game swapchain not known (created before the layer was loaded?)");
       return;
     }
-    eye.texture = it->second.images[static_cast<size_t>(it->second.released)];
+    eye.texture = copy ? copy.Get() : it->second.images[static_cast<size_t>(it->second.released)];
     eye.format = static_cast<DXGI_FORMAT>(it->second.format);
   }
-  eye.arrayIndex = v.subImage.imageArrayIndex;
+  eye.arrayIndex = copy ? 0 : v.subImage.imageArrayIndex;
   eye.x = v.subImage.imageRect.offset.x;
   eye.y = v.subImage.imageRect.offset.y;
   eye.width = v.subImage.imageRect.extent.width;
@@ -1214,7 +1299,21 @@ void OverlaySession::RenderMirror(const XrFrameEndInfo* info, bool withWindows) 
   eye.pose = ToPose(loc.pose) * ToPose(v.pose);
 
   static const std::vector<Mirror::Quad> kNone;
-  if (mirror_->Render(eye, withWindows ? mirrorQuads_ : kNone, mirrorWidth_, mirrorHeight_, mirrorZoom_)) {
+  std::unique_lock<std::mutex> gpu;
+  if (bridge_) {
+    gpu = bridge_->Lock();
+    if (!bridge_->Begin11()) {
+      status(bridge_->Error());
+      return;
+    }
+  }
+  const bool rendered =
+      mirror_->Render(eye, withWindows ? mirrorQuads_ : kNone, mirrorWidth_, mirrorHeight_, mirrorZoom_);
+  if (bridge_) {
+    bridge_->End11();
+    gpu.unlock();
+  }
+  if (rendered) {
     ++mirrorFrame_;
     if (auto lock = shm_.Acquire(1)) {  // tell the app right away (not only with the next frame)
       ipc::State* s = shm_.Get();

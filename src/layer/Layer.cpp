@@ -144,8 +144,12 @@ XRAPI_ATTR XrResult XRAPI_CALL Hook_xrEnumerateSwapchainImages(XrSwapchain swapc
                                                                uint32_t* count, XrSwapchainImageBaseHeader* images) {
   XrResult r = g->next.xrEnumerateSwapchainImages(swapchain, capacity, count, images);
   OverlaySession* s = g->session.get();
-  if (XR_SUCCEEDED(r) && s && images && capacity > 0 && count && images->type == XR_TYPE_SWAPCHAIN_IMAGE_D3D11_KHR)
-    s->OnSwapchainImages(swapchain, reinterpret_cast<const XrSwapchainImageD3D11KHR*>(images), *count);
+  if (XR_SUCCEEDED(r) && s && images && capacity > 0 && count) {
+    if (images->type == XR_TYPE_SWAPCHAIN_IMAGE_D3D11_KHR)
+      s->OnSwapchainImages(swapchain, reinterpret_cast<const XrSwapchainImageD3D11KHR*>(images), *count);
+    else if (images->type == XR_TYPE_SWAPCHAIN_IMAGE_D3D12_KHR)
+      s->OnSwapchainImages(swapchain, reinterpret_cast<const XrSwapchainImageD3D12KHR*>(images), *count);
+  }
   return r;
 }
 
@@ -159,8 +163,9 @@ XRAPI_ATTR XrResult XRAPI_CALL Hook_xrAcquireSwapchainImage(XrSwapchain swapchai
 
 XRAPI_ATTR XrResult XRAPI_CALL Hook_xrReleaseSwapchainImage(XrSwapchain swapchain,
                                                             const XrSwapchainImageReleaseInfo* info) {
-  XrResult r = g->next.xrReleaseSwapchainImage(swapchain, info);
   OverlaySession* s = g->session.get();
+  if (s) s->OnSwapchainReleasing(swapchain);
+  XrResult r = g->next.xrReleaseSwapchainImage(swapchain, info);
   if (XR_SUCCEEDED(r) && s) s->OnSwapchainReleased(swapchain);
   return r;
 }

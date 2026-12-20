@@ -402,7 +402,7 @@ installer/    Inno Setup script and installer build script
 
 ## Roadmap
 
-- Spectator mirror in Direct3D 12 sessions; Vulkan in the layer (for other games)
+- Vulkan in the layer (for other games)
 - Right-click and double-click in mirrored windows
 - PDF pages as kneeboard
 - Pin windows to the head/hand
