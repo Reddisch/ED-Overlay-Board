@@ -4,7 +4,7 @@
 
 - The overlay also works in Direct3D 12 sessions, e.g. when a frame generation layer above ED Overlay Board converts
   Elite's session. Before, the overlay was switched off there. The spectator mirror is not available in Direct3D 12
-  sessions yet. Tested offline only so far, not with a real headset
+  sessions yet. Tested in VR with VectorXR 0.21.0 frame generation (Quest 3, Virtual Desktop)
 
 ## 0.12.0
 
