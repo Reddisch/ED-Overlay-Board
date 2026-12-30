@@ -26,8 +26,8 @@ Funktioniert mit jeder OpenXR-Runtime (Virtual Desktop VDXR, SteamVR, Meta/Oculu
 - **Programmfenster im VR bedienen:** klicken, ziehen, scrollen per Stick oder **Wischen wie am Handy**
   (mit Schwung) – mit Controller und Handtracking
 - **PC-Tastatur ins VR-Fenster:** tippen in ein Programmfenster, während Elite den Fokus behält
-- **Zentrieren** per Tastatur-Hotkey **oder Joystick-/HOTAS-Taste** (DirectInput, bis zu 128 Tasten,
-  auch **Tastenkombinationen** wie 5 + 12)
+- **Zentrieren** per Tastatur-Hotkey **oder Joystick-/HOTAS-Taste** (DirectInput, bis zu 128 Tasten
+  und Coolie-Hats, auch **Tastenkombinationen** wie 5 + 12)
 - Fenster einzeln/alle ein-/ausblenden, Seiten blättern, Interaktion sperren
 - **Blickabhängig:** Fenster erscheinen nur, wenn man in ihre Richtung schaut, und sind nur dann bedienbar
 - **Blickinformation für andere Programme:** welches Fenster gerade angesehen wird, im schreibgeschützten
@@ -322,6 +322,7 @@ Das gespiegelte Fenster darf hinter dem Spiel liegen, aber **nicht minimiert** s
   ```
   EDOverlayBoard.exe --joysticks
   ```
+  **Coolie-Hats** (POV) zählen als Tasten 129–132 = oben, rechts, unten, links (zweiter Hat: 133–136, …).
   Die Abfrage ist nicht exklusiv: dieselbe Taste kann in Elite auf *„HMD-Ausrichtung zurücksetzen“* liegen.
   **Kombinationen** auf einem Gerät: `"buttons": [5, 12]` (im Einstellungsfenster: Tasten gleichzeitig halten,
   dann loslassen). Ist eine Taste allein und zusätzlich in einer Kombination belegt, löst sie allein erst beim

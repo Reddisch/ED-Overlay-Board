@@ -17,8 +17,15 @@
 // when the last of its buttons goes down while the others are held. A binding whose buttons are
 // part of a bigger combination (e.g. 5 alone and 5 + 12) fires on release instead, and only if
 // the bigger combination was not used meanwhile - so a "shift" button can have its own action.
+//
+// Hats (POV / "coolie hat") are not buttons in DirectInput. Their four directions are mapped to the
+// button numbers after the real ones: 129-132 = hat 1 up/right/down/left, 133-136 = hat 2, ...
 class JoystickManager {
  public:
+  static constexpr int kRealButtons = 128;
+  static constexpr int kHats = 4;
+  static constexpr int kButtons = kRealButtons + kHats * 4;
+
   bool Init(HWND hwnd);
   void AddBinding(int id, const std::string& deviceMatch, const std::vector<int>& buttons);
   void ClearBindings() { bindings_.clear(); }
@@ -43,8 +50,8 @@ class JoystickManager {
     GUID guid{};
     std::wstring name;
     winrt::com_ptr<IDirectInputDevice8W> dev;
-    BYTE prev[128]{};
-    BYTE cur[128]{};
+    BYTE prev[kButtons]{};
+    BYTE cur[kButtons]{};
     bool primed = false;
   };
   struct Binding {

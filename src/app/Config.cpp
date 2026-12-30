@@ -1,5 +1,7 @@
 #include "Config.h"
 
+#include "JoystickManager.h"
+#include "Lang.h"
 #include "Log.h"
 
 #include <algorithm>
@@ -173,7 +175,17 @@ bool AppConfig::Load(const std::filesystem::path& path) {
 
 std::string BindingConfig::ButtonsText() const {
   std::string s;
-  for (int b : buttons) s += (s.empty() ? "" : " + ") + std::to_string(b);
+  for (int b : buttons) {
+    if (!s.empty()) s += " + ";
+    const int hat = b - 1 - JoystickManager::kRealButtons;
+    if (hat < 0 || b > JoystickManager::kButtons) {
+      s += std::to_string(b);
+      continue;
+    }
+    const char* const dirs[] = {T("oben", "up"), T("rechts", "right"), T("unten", "down"), T("links", "left")};
+    s += hat < 4 ? "Hat " : "Hat " + std::to_string(hat / 4 + 1) + " ";
+    s += dirs[hat % 4];
+  }
   return s;
 }
 

@@ -637,7 +637,9 @@ void SettingsWindow::DrawBindingsTab() {
             learning ? T("Taste(n) drücken und loslassen... (Esc)", "Press and release button(s)... (Esc)")
                      : (!b.buttons.empty() ? (b.joystick.empty() ? T("beliebig", "any") : b.joystick) +
                                                  (b.buttons.size() > 1 ? T("  Tasten ", "  buttons ")
-                                                                       : T("  Taste ", "  button ")) +
+                                                  : b.buttons[0] > JoystickManager::kRealButtons
+                                                      ? "  "
+                                                      : T("  Taste ", "  button ")) +
                                                  b.ButtonsText()
                                            : T("(keine)", "(none)"));
         if (ImGui::Button((label + "##joy").c_str(), {ImGui::GetContentRegionAvail().x - clearW - 6, 0}) &&
@@ -647,10 +649,12 @@ void SettingsWindow::DrawBindingsTab() {
           app_.StartJoystickLearning();
         }
         ImGui::SetItemTooltip("%s", T("Klicken, dann die Taste am Joystick/HOTAS drücken und loslassen.\n"
+                                      "Coolie-Hat: in eine der vier Richtungen drücken und loslassen.\n"
                                       "Kombination: mehrere Tasten gleichzeitig halten (z. B. 5 + 12), dann loslassen.\n"
                                       "Ist eine Taste allein UND in einer Kombination belegt, löst sie allein\n"
                                       "erst beim Loslassen aus - und nur, wenn die Kombination nicht benutzt wurde.",
                                       "Click, then press and release the button on the joystick/HOTAS.\n"
+                                      "Hat switch: push it in one of the four directions and release.\n"
                                       "Combination: hold several buttons together (e.g. 5 + 12), then release.\n"
                                       "If a button is bound alone AND in a combination, the single binding\n"
                                       "fires on release - and only if the combination was not used."));

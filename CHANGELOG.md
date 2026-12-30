@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Joystick bindings: hat switches (POV / coolie hat, e.g. on the Thrustmaster T.16000M and TWCS Throttle) can be bound
+  like buttons, one action per direction (up, right, down, left). Before, they were not detected at all
+
 ## 0.13.0
 
 - The overlay also works in Direct3D 12 sessions, e.g. when a frame generation layer above ED Overlay Board converts

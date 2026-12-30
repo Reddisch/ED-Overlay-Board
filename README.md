@@ -26,8 +26,8 @@ tracking; recenter with a keyboard hotkey or a HOTAS/joystick button. Works with
 - **Use program windows in VR:** click, drag, scroll with the thumbstick or **swipe like on a phone**
   (with fling) – with controllers and hand tracking
 - **PC keyboard into a VR window:** type into a program window while Elite keeps the focus
-- **Recenter** with a keyboard hotkey **or a joystick/HOTAS button** (DirectInput, up to 128 buttons,
-  also **button combinations** such as 5 + 12)
+- **Recenter** with a keyboard hotkey **or a joystick/HOTAS button** (DirectInput, up to 128 buttons
+  and hat switches, also **button combinations** such as 5 + 12)
 - Show/hide single windows or all of them, turn pages, lock interaction
 - **Gaze dependent:** windows only appear (and can only be used) when you look towards them
 - **Gaze information for other programs:** which window you are looking at, in the read-only shared memory
@@ -320,6 +320,7 @@ The mirrored window may be behind the game but must **not be minimized**.
   ```
   EDOverlayBoard.exe --joysticks
   ```
+  **Hat switches** (POV, coolie hat) count as buttons 129–132 = up, right, down, left (second hat: 133–136, …).
   Buttons are not read exclusively: the same button can also be bound in Elite, e.g. to *"Reset HMD orientation"*.
   **Combinations** on one device: `"buttons": [5, 12]` (in the settings window: hold the buttons together,
   then release). If a button is bound alone and also in a combination, the single binding fires on

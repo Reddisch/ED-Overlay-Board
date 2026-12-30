@@ -8,6 +8,33 @@
 
 using namespace std::chrono_literals;
 
+namespace {
+
+// Hat position -> its four direction "buttons" (up, right, down, left). At most one of them is held:
+// a diagonal keeps the direction that was held before, and does nothing when coming from the center,
+// so a slightly slanted push does not fire a neighbouring direction.
+void HatToButtons(DWORD pov, const BYTE* prev, BYTE* cur) {
+  std::fill(cur, cur + 4, BYTE{0});
+  if (LOWORD(pov) == 0xFFFF) return;           // centered
+  const DWORD eighth = (pov + 2250) / 4500 % 8;  // hundredths of a degree, clockwise from up
+  if (eighth % 2 == 0) {
+    cur[eighth / 2] = 0x80;
+    return;
+  }
+  for (DWORD dir : {eighth / 2, (eighth / 2 + 1) % 4})
+    if (prev[dir] & 0x80) {
+      cur[dir] = 0x80;
+      return;
+    }
+}
+
+// Hat number of a direction "button" (0-based index), -1 for real buttons
+int HatOf(int index) {
+  return index < JoystickManager::kRealButtons ? -1 : (index - JoystickManager::kRealButtons) / 4;
+}
+
+}  // namespace
+
 bool JoystickManager::Init(HWND hwnd) {
   hwnd_ = hwnd;
   HRESULT hr = DirectInput8Create(GetModuleHandleW(nullptr), DIRECTINPUT_VERSION, IID_IDirectInput8W, di_.put_void(),
@@ -23,8 +50,8 @@ bool JoystickManager::Init(HWND hwnd) {
 void JoystickManager::AddBinding(int id, const std::string& deviceMatch, const std::vector<int>& buttons) {
   std::vector<int> bs;
   for (int b : buttons) {
-    if (b < 1 || b > 128) {
-      Log("Joystick binding: button {} out of range (1-128)", b);
+    if (b < 1 || b > kButtons) {
+      Log("Joystick binding: button {} out of range (1-{})", b, kButtons);
       return;
     }
     bs.push_back(b);
@@ -88,6 +115,10 @@ bool JoystickManager::Read(Device& d) {
   if (FAILED(hr)) return false;  // unplugged
   std::copy(std::begin(d.cur), std::end(d.cur), d.prev);
   std::copy(std::begin(st.rgbButtons), std::end(st.rgbButtons), d.cur);
+  for (int h = 0; h < kHats; ++h) {
+    const int first = kRealButtons + h * 4;
+    HatToButtons(st.rgdwPOV[h], d.prev + first, d.cur + first);
+  }
   if (!d.primed) {  // don't fire for buttons that are already held at startup
     std::copy(std::begin(d.cur), std::end(d.cur), d.prev);
     d.primed = true;
@@ -152,7 +183,7 @@ void JoystickManager::StartLearning() {
 void JoystickManager::Learn(const Device& d) {
   if (learnDone_) return;
   if (!learnHasDevice_) {
-    for (int i = 0; i < 128 && !learnHasDevice_; ++i)
+    for (int i = 0; i < kButtons && !learnHasDevice_; ++i)
       if ((d.cur[i] & 0x80) && !(d.prev[i] & 0x80)) {
         learnHasDevice_ = true;
         learnDevice_ = d.guid;
@@ -162,8 +193,14 @@ void JoystickManager::Learn(const Device& d) {
   }
   if (!IsEqualGUID(learnDevice_, d.guid)) return;
   bool anyHeld = false;
-  for (int i = 0; i < 128; ++i) {
+  for (int i = 0; i < kButtons; ++i) {
     if (!(d.cur[i] & 0x80)) continue;
+    // one direction per hat: rolling the hat from up to right is not a combination
+    if (HatOf(i) >= 0 && std::any_of(learned_.buttons.begin(), learned_.buttons.end(),
+                                     [&](int b) { return b != i + 1 && HatOf(b - 1) == HatOf(i); })) {
+      anyHeld = true;
+      continue;
+    }
     if (!(d.prev[i] & 0x80) || std::find(learned_.buttons.begin(), learned_.buttons.end(), i + 1) != learned_.buttons.end()) {
       if (std::find(learned_.buttons.begin(), learned_.buttons.end(), i + 1) == learned_.buttons.end())
         learned_.buttons.push_back(i + 1);
@@ -190,14 +227,14 @@ std::vector<std::string> JoystickManager::DeviceNames() const {
 }
 
 void JoystickManager::Monitor(const std::atomic<bool>& quit) {
-  Log("Joystick monitor: press buttons on your devices, Ctrl+C to quit.");
+  Log("Joystick monitor: press buttons and hats on your devices, Ctrl+C to quit.");
   if (devices_.empty()) Log("No DirectInput game controllers found.");
   for (const auto& d : devices_) Log("  device: \"{}\"", WideToUtf8(d.name));
   while (!quit) {
     if (std::chrono::steady_clock::now() >= nextEnum_) Enumerate();
     for (auto& d : devices_) {
       if (!Read(d)) continue;
-      for (int i = 0; i < 128; ++i)
+      for (int i = 0; i < kButtons; ++i)
         if ((d.cur[i] & 0x80) && !(d.prev[i] & 0x80))
           Log("  \"{}\"  button {}   ->  {{ \"joystick\": \"{}\", \"button\": {} }}", WideToUtf8(d.name), i + 1,
               WideToUtf8(d.name), i + 1);

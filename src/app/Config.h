@@ -60,8 +60,9 @@ struct BindingConfig {
   std::string key;       // e.g. "Ctrl+Alt+Numpad5"
   std::string joystick;  // substring of the DirectInput device name ("" = any device)
   std::vector<int> buttons;  // 1-based joystick button numbers (as in Windows "Game Controllers"),
-                             // several = combination pressed together on that device
-  std::string ButtonsText() const;  // e.g. "5 + 12"
+                             // several = combination pressed together on that device;
+                             // 129-144 = hat directions, see JoystickManager.h
+  std::string ButtonsText() const;  // e.g. "5 + 12", "Hat up"
 };
 
 // Where a window sits (and whether it is shown) in one ship type / vehicle
