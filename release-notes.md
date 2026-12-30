@@ -1,21 +1,21 @@
-## Neu in 0.14.0
+## Neu in 0.14.1
 
-**3D-Modelle im Cockpit.** Der neue Fenstertyp *3D-Modell* zeigt Gegenstände mit echter Tiefe und von allen Seiten. In VR
-greifen, drehen und hinstellen, wo man will. Drei Radios sind dabei, eigene `.glb`-Modelle gehen auch.
+**Zwei neue 3D-Radios im Sci-Fi-Look** für den Fenstertyp *3D-Modell*:
 
-![Röhrenradio, Kofferradio und Küchenradio](https://raw.githubusercontent.com/Reddisch/ED-Overlay-Board/v0.14.0/docs/images/radios.png)
+**Bordfunk** (`Bordfunk.glb`): Display mit Spektrum, Wabenlautsprecher und ein Hologramm obendrauf.
 
-**Das Radio spielt von dort, wo es steht.** Nennt man das Fenster `Lautsprecher`, kommt der Ton von
-[ED Webradio](https://github.com/Reddisch/ED-Webradio/releases) (ab 1.1.0 Beta 2, mit Kopfhörern) aus dieser Richtung,
-auch wenn man den Kopf dreht.
+![Bordfunk-Radio mit Hologramm](https://raw.githubusercontent.com/Reddisch/ED-Overlay-Board/v0.14.1/docs/images/bordfunk.png)
 
-**Coolie-Hats** (z. B. am Thrustmaster T.16000M und TWCS Throttle) lassen sich wie Tasten belegen, eine Aktion pro
-Richtung.
+**Satellitenradio** (`Satellitenradio.glb`): Stahlkoffer mit leuchtendem Bildschirm, großem Drehknopf und Faltantenne.
 
-Noch nicht ausprobiert: 3D-Modelle in Direct3D-12-Sessions (z. B. mit VectorXR) und das Greifen von Modellen per
-Handtracking. Rückmeldungen sind willkommen.
+![Satellitenradio mit Faltantenne](https://raw.githubusercontent.com/Reddisch/ED-Overlay-Board/v0.14.1/docs/images/satcom.png)
 
-**Update:** Elite und ED Overlay Board vorher beenden, App und Layer müssen dieselbe Version haben.
+Nennt man das Fenster `Lautsprecher`, kommt der Ton von [ED Webradio](https://github.com/Reddisch/ED-Webradio/releases)
+(ab 1.1.0 Beta 2, mit Kopfhörern) von dort, wo das Radio steht. Anzeigen und Knöpfe der Modelle sind Deko.
+
+Am Programm selbst hat sich gegenüber 0.14.0 nichts geändert.
+
+**Update:** Elite und ED Overlay Board vorher beenden.
 
 **Installation:** `EDOverlayBoard-Setup-<Version>.exe` herunterladen und ausführen. Meldet Windows
 „Der Computer wurde durch Windows geschützt“: **Weitere Informationen** → **Trotzdem ausführen**.
@@ -24,24 +24,25 @@ Quellcode gebaut.
 
 ---
 
-## New in 0.14.0
+## New in 0.14.1
 
-**3D models in the cockpit.** The new window type *3D model* shows objects with real depth and from all sides. Grab them
-in VR, turn them and put them where you like. Three radios are included, and you can add your own `.glb` models.
+**Two new sci-fi 3D radios** for the window type *3D model*:
 
-![Valve radio, portable radio and kitchen radio](https://raw.githubusercontent.com/Reddisch/ED-Overlay-Board/v0.14.0/docs/images/radios.png)
+**Ship radio** (`Bordfunk.glb`): display with a spectrum, honeycomb loudspeaker and a hologram on top. Its labels are in
+German.
 
-**The radio plays from where it stands.** Name the window `Speaker` and the sound of
-[ED Webradio](https://github.com/Reddisch/ED-Webradio/releases) (1.1.0 beta 2 or newer, with headphones) comes from that
-direction, also when you turn your head.
+![Ship radio with a hologram](https://raw.githubusercontent.com/Reddisch/ED-Overlay-Board/v0.14.1/docs/images/bordfunk.png)
 
-**Hat switches** (e.g. on the Thrustmaster T.16000M and TWCS Throttle) can be bound like buttons, one action per
-direction.
+**Satcom receiver** (`Satellitenradio.glb`): steel case with a glowing screen, a big knob and a folding dish.
 
-Not tried yet: 3D models in Direct3D 12 sessions (e.g. with VectorXR) and grabbing models by hand tracking. Feedback is
-welcome.
+![Satcom receiver with a folding dish](https://raw.githubusercontent.com/Reddisch/ED-Overlay-Board/v0.14.1/docs/images/satcom.png)
 
-**Update:** close Elite and ED Overlay Board first, app and layer must have the same version.
+Name the window `Speaker` and the sound of [ED Webradio](https://github.com/Reddisch/ED-Webradio/releases) (1.1.0 beta 2
+or newer, with headphones) comes from where the radio stands. Displays and knobs of the models are decoration.
+
+The program itself has not changed since 0.14.0.
+
+**Update:** close Elite and ED Overlay Board first.
 
 **Installation:** download and run `EDOverlayBoard-Setup-<version>.exe`. If Windows says
 "Windows protected your PC": **More info** → **Run anyway**. The installer has no paid code signing

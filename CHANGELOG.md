@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.1
+
+- New 3D radio: satcom receiver (`Satellitenradio.glb`) with amber screen, big knob and folding dish
+- New 3D radio: ship radio (`Bordfunk.glb`) with display, honeycomb loudspeaker and a hologram on top
+
 ## 0.14.0
 
 - **3D models:** a new window type shows `.glb` models in the cockpit, with real depth and from all sides. Grab them with

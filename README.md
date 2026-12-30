@@ -34,7 +34,7 @@ tracking; recenter with a keyboard hotkey or a HOTAS/joystick button. Works with
   `Local\EDOverlayBoard.Gaze.v1` (`src/common/GazeIpc.h`) – e.g. for the joystick control of
   [ED Road to Riches](https://github.com/Reddisch/ED-Road-to-Riches) and [ED Webradio](https://github.com/Reddisch/ED-Webradio)
 - **3D models:** window type *3D model* shows `.glb` files in the cockpit, with real depth and from all sides; grab, turn
-  and move them freely. Three old radios are included, your own models go into the folder `models` next to `config.json`
+  and move them freely. Three old radios and two sci-fi ones are included, your own models go into the folder `models` next to `config.json`
   (see [3D models](#3d-models))
 - **Positions for other programs:** where the head and the windows are, in the read-only shared memory
   `Local\EDOverlayBoard.Poses.v1` (`src/common/PoseIpc.h`) – ED Webradio lets the radio sound from one of the
@@ -226,6 +226,14 @@ controller is active for that hand.
 
 *The supplied radios: valve radio (`Roehrenradio.glb`), portable radio (`Kofferradio.glb`), kitchen radio
 (`Kuechenradio.glb`). The picture was rendered by the layer outside of the game.*
+
+![Satcom receiver with a folding dish](docs/images/satcom.png)
+
+*Satcom receiver (`Satellitenradio.glb`), seen from the front and from the side with the knob.*
+
+![Ship radio with a spectrum hologram](docs/images/bordfunk.png)
+
+*Ship radio with a hologram (`Bordfunk.glb`).*
 
 1. Settings → *Windows* → **New**, type *3D model*, choose a model. It gets its natural size.
 2. In VR, grab it with grip, trigger or a pinch, turn it and put it where you like. Thumbstick while grabbing: size and
@@ -431,7 +439,7 @@ src/layer/    OpenXR API layer (DLL)
   Input.*                  own actions (merged into the game's bindings), hand tracking
 src/common/   Ipc.h (shared memory protocol), ModelIpc.h (3D models), GazeIpc.h / PoseIpc.h (for other programs), VrMath.h, Log
 resources/    EDOverlayBoard_Layer.json (layer manifest), config.example.json, icon, models (3D radios)
-tools/        make_radios.py builds the 3D radios (Python with numpy and Pillow)
+tools/        make_radios.py, make_satcom.py and make_bordfunk.py build the 3D radios (Python with numpy and Pillow)
 installer/    Inno Setup script and installer build script
 ```
 

@@ -34,7 +34,7 @@ Funktioniert mit jeder OpenXR-Runtime (Virtual Desktop VDXR, SteamVR, Meta/Oculu
   Shared Memory `Local\EDOverlayBoard.Gaze.v1` (`src/common/GazeIpc.h`) – z. B. für die Joystick-Steuerung von
   [ED Road to Riches](https://github.com/Reddisch/ED-Road-to-Riches) und [ED Webradio](https://github.com/Reddisch/ED-Webradio)
 - **3D-Modelle:** Der Fenstertyp *3D-Modell* zeigt `.glb`-Dateien im Cockpit, mit echter Tiefe und von allen Seiten;
-  greifen, frei drehen und verschieben. Drei alte Radios sind dabei, eigene Modelle kommen in den Ordner `models` neben
+  greifen, frei drehen und verschieben. Drei alte Radios und zwei Sci-Fi-Radios sind dabei, eigene Modelle kommen in den Ordner `models` neben
   der `config.json` (siehe [3D-Modelle](#3d-modelle))
 - **Positionen für andere Programme:** wo Kopf und Fenster sind, im schreibgeschützten Shared Memory
   `Local\EDOverlayBoard.Poses.v1` (`src/common/PoseIpc.h`) – ED Webradio lässt damit das Radio aus einem der
@@ -228,6 +228,14 @@ die Spielsteuerung nicht. Handtracking wird genutzt, wenn die Runtime `XR_EXT_ha
 
 *Die mitgelieferten Radios: Röhrenradio (`Roehrenradio.glb`), Kofferradio (`Kofferradio.glb`), Küchenradio
 (`Kuechenradio.glb`). Das Bild hat der Layer außerhalb des Spiels gezeichnet.*
+
+![Satellitenradio mit Faltantenne](docs/images/satcom.png)
+
+*Satellitenradio (`Satellitenradio.glb`), von vorne und von der Seite mit dem Drehknopf.*
+
+![Bordfunk-Radio mit Spektrum-Hologramm](docs/images/bordfunk.png)
+
+*Bordfunk-Radio mit Hologramm (`Bordfunk.glb`).*
 
 1. Einstellungen → *Fenster* → **Neu**, Typ *3D-Modell*, Modell auswählen. Es bekommt seine natürliche Größe.
 2. In VR mit Grip, Trigger oder Pinch greifen, drehen und hinstellen, wo man will. Stick beim Greifen: Größe und
@@ -435,7 +443,7 @@ src/layer/    OpenXR-API-Layer (DLL)
   Input.*                  eigene Actions (in die Spiel-Bindings eingehängt), Handtracking
 src/common/   Ipc.h (Shared-Memory-Protokoll), ModelIpc.h (3D-Modelle), GazeIpc.h / PoseIpc.h (für andere Programme), VrMath.h, Log
 resources/    EDOverlayBoard_Layer.json (Layer-Manifest), config.example.json, Icon, models (3D-Radios)
-tools/        make_radios.py erzeugt die 3D-Radios (Python mit numpy und Pillow)
+tools/        make_radios.py, make_satcom.py und make_bordfunk.py erzeugen die 3D-Radios (Python mit numpy und Pillow)
 installer/    Inno-Setup-Skript und Build-Skript für den Installer
 ```
 
