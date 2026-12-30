@@ -1053,7 +1053,7 @@ void OverlaySession::UpdateAnimations(float dt) {
 }
 
 void OverlaySession::RenderModels(const XrFrameEndInfo* info) {
-  constexpr uint32_t kStep = 128, kMaxSize = 1536;
+  static constexpr uint32_t kStep = 128, kMaxSize = 1536;
   for (auto& w : windows_) w.modelDrawn = false;
   if (!headValid_) return;
   for (uint32_t i = 0; i < info->layerCount; ++i) {
