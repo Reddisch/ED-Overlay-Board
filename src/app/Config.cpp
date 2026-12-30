@@ -30,7 +30,7 @@ json Vec3Json(const Vec3& v, double step) { return json::array({Round(v.x, step)
 
 std::string WindowConfig::SourceKey() const {
   std::string k = type + "|" + processName + "|" + titleContains + "|" + titleExcludes + "|" + (hideTitleBar ? "1" : "0") + "|" +
-                  (captureCursor ? "1" : "0") + "|" + folder;
+                  (captureCursor ? "1" : "0") + "|" + folder + "|" + model;
   for (int v : trim) k += "|" + std::to_string(v);
   if (hasCrop)
     for (int v : crop) k += "|c" + std::to_string(v);
@@ -128,6 +128,7 @@ bool AppConfig::Load(const std::filesystem::path& path) {
       }
       c.folder = w.value("folder", "");
       for (const auto& img : w.value("images", json::array())) c.images.push_back(img.get<std::string>());
+      c.model = w.value("model", "");
       c.page = w.value("page", 0);
       c.frame = w.value("frame", c.frame);
       c.position = ReadVec3(w, "position", c.position);
@@ -230,6 +231,8 @@ bool AppConfig::Save() {
       if (c.captureCursor) w["captureCursor"] = true;
       if (!c.forwardClicks) w["forwardClicks"] = false;
       if (!c.dragScroll) w["dragScroll"] = false;
+    } else if (c.type == "model") {
+      w["model"] = c.model;
     } else {
       if (!c.folder.empty()) w["folder"] = c.folder;
       if (!c.images.empty()) w["images"] = c.images;

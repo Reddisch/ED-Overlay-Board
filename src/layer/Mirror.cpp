@@ -19,7 +19,7 @@ cbuffer Params : register(b0) {
   float4 corners[4];  // quad: clip-space corners (top-left, top-right, bottom-left, bottom-right)
   float4 uvRect;      // u0 v0 u1 v1 (quad: part of its texture, background: part of the eye image)
   float4 fov;         // background: tan of the eye's left, right, down, up angles
-  float4 view;        // x, y = tan of the mirror's half angles; z = alpha; w = 1: ignore texture alpha
+  float4 view;        // x, y = tan of the mirror's half angles; z = alpha; w = 1: ignore texture alpha, 2: premultiplied
 };
 SamplerState smp : register(s0);
 Texture2D quadTex : register(t0);
@@ -50,7 +50,8 @@ VsOut vsQuad(uint id : SV_VertexID) {
 }
 float4 psQuad(VsOut i) : SV_Target {
   float4 c = quadTex.Sample(smp, i.uv);
-  c.a = (view.w > 0.5 ? 1.0 : c.a) * view.z;
+  if (view.w > 1.5) c.rgb /= max(c.a, 1e-3);
+  c.a = (view.w > 0.5 && view.w < 1.5 ? 1.0 : c.a) * view.z;
   return c;
 }
 )";
@@ -390,7 +391,7 @@ bool Mirror::Render(const Eye& eye, const std::vector<Quad>& quads, uint32_t wid
       if (!visible) continue;
       for (int k = 0; k < 4; ++k) qp.uvRect[k] = q.uv[k];
       qp.view[2] = q.alpha;
-      qp.view[3] = q.blend ? 0.0f : 1.0f;
+      qp.view[3] = q.premultiplied ? 2.0f : q.blend ? 0.0f : 1.0f;
       if (!upload(qp)) continue;
       context_->OMSetBlendState(q.blend || q.alpha < 0.999f ? blend_.Get() : opaque_.Get(), nullptr, 0xFFFFFFFF);
       ID3D11ShaderResourceView* srv = q.srv;

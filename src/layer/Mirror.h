@@ -30,6 +30,7 @@ class Mirror {
     float uv[4]{0, 0, 1, 1};  // u0 v0 u1 v1
     bool blend = false;       // use the texture's alpha
     float alpha = 1.0f;
+    bool premultiplied = false;  // colors already multiplied by the alpha (3D models)
   };
 
   Mirror(ID3D11Device* device, ID3D11DeviceContext* context, uint32_t pid);

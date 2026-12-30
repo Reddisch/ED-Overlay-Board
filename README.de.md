@@ -33,6 +33,12 @@ Funktioniert mit jeder OpenXR-Runtime (Virtual Desktop VDXR, SteamVR, Meta/Oculu
 - **Blickinformation für andere Programme:** welches Fenster gerade angesehen wird, im schreibgeschützten
   Shared Memory `Local\EDOverlayBoard.Gaze.v1` (`src/common/GazeIpc.h`) – z. B. für die Joystick-Steuerung von
   [ED Road to Riches](https://github.com/Reddisch/ED-Road-to-Riches) und [ED Webradio](https://github.com/Reddisch/ED-Webradio)
+- **3D-Modelle:** Der Fenstertyp *3D-Modell* zeigt `.glb`-Dateien im Cockpit, mit echter Tiefe und von allen Seiten;
+  greifen, frei drehen und verschieben. Drei alte Radios sind dabei, eigene Modelle kommen in den Ordner `models` neben
+  der `config.json` (siehe [3D-Modelle](#3d-modelle))
+- **Positionen für andere Programme:** wo Kopf und Fenster sind, im schreibgeschützten Shared Memory
+  `Local\EDOverlayBoard.Poses.v1` (`src/common/PoseIpc.h`) – ED Webradio lässt damit das Radio aus einem der
+  3D-Radios klingen, das man im Cockpit platziert
 - **Einstellungsfenster** (Tray-Icon): Fenster anlegen/bearbeiten, Programm aus Liste wählen, Tastatur- und
   Joystick-Tasten per Tastendruck „lernen“ – alles wirkt sofort
 - **VR-Menü** (z. B. Strg+Alt+M): Fenster ein/aus, Zentrieren, Sperren, Tastatur, Schärfe, Helligkeit,
@@ -216,6 +222,31 @@ Der Layer hängt seine Aktionen nur an Controller-Profile an, die das Spiel selb
 die Spielsteuerung nicht. Handtracking wird genutzt, wenn die Runtime `XR_EXT_hand_tracking` kann
 (VDXR, Meta, …) und für die jeweilige Hand kein Controller aktiv ist.
 
+## 3D-Modelle
+
+![Die drei mitgelieferten Radios von vorne und von der Seite](docs/images/radios.png)
+
+*Die mitgelieferten Radios: Röhrenradio (`Roehrenradio.glb`), Kofferradio (`Kofferradio.glb`), Küchenradio
+(`Kuechenradio.glb`). Das Bild hat der Layer außerhalb des Spiels gezeichnet.*
+
+1. Einstellungen → *Fenster* → **Neu**, Typ *3D-Modell*, Modell auswählen. Es bekommt seine natürliche Größe.
+2. In VR mit Grip, Trigger oder Pinch greifen, drehen und hinstellen, wo man will. Stick beim Greifen: Größe und
+   Abstand. Zeigt man auf ein Modell, leuchtet es auf. *Gesperrt* schützt vor versehentlichem Verschieben.
+
+![Einstellungsfenster mit einem 3D-Modell](docs/images/settings-model-de.png)
+
+**Ton aus dem Radio:** Das Fenster `Lautsprecher` nennen, dann spielt
+[ED Webradio](https://github.com/Reddisch/ED-Webradio) (ab 1.1.0 Beta 2, *Raumklang* eingeschaltet) genau von dort,
+auch wenn man den Kopf dreht.
+
+**Eigene Modelle:** Die Schaltfläche *Eigene...* öffnet den Ordner `models` neben der `config.json`; dort `.glb`-Dateien
+ablegen (glTF 2.0, bis 256 MB). Texturen müssen in der Datei stecken. Animationen und durchsichtige Materialien werden
+nicht unterstützt.
+
+**Gut zu wissen:** Knöpfe und Skalen der Radios sind Deko. Wie alle Fenster werden Modelle über das Spiel gezeichnet,
+sie verschwinden also nicht hinter Cockpitteilen. Direct3D-12-Sessions (z. B. VectorXR) und das Greifen per
+Handtracking sind mit Modellen noch nicht ausprobiert.
+
 ## Konfiguration (`config.json`)
 
 Alles lässt sich im Einstellungsfenster einstellen; die Datei muss man nicht von Hand bearbeiten.
@@ -272,7 +303,7 @@ Alles lässt sich im Einstellungsfenster einstellen; die Datei muss man nicht vo
 | Feld | Bedeutung |
 |---|---|
 | `name` | Anzeigename, wird von Bindings referenziert |
-| `type` | `window` oder `images` |
+| `type` | `window`, `images` oder `model` |
 | `processName` | (window) Prozessname, z. B. `EDDiscovery.exe`, `EDMarketConnector.exe`, `msedge.exe` |
 | `titleContains` | (window) Teil des Fenstertitels (Groß-/Kleinschreibung egal) |
 | `titleExcludes` | (window) Fenster mit diesem Text im Titel übergehen (Groß-/Kleinschreibung egal), mehrere mit `;` trennen |
@@ -283,6 +314,7 @@ Alles lässt sich im Einstellungsfenster einstellen; die Datei muss man nicht vo
 | `forwardClicks` | (window) im VR mit Trigger/Pinch/Stick bedienbar – klicken, ziehen, scrollen (Standard `true`) |
 | `dragScroll` | (window) Halten und Wischen scrollt wie am Touchscreen (Standard `true`) |
 | `folder` / `images` | (images) Bilderordner bzw. Dateiliste, relativ zur config.json |
+| `model` | (model) `.glb`-Datei: Name aus dem Ordner `models` neben der config.json oder ein mitgeliefertes Modell, z. B. `Roehrenradio.glb` |
 | `position` | Meter relativ zur zentrierten Kopfposition: x = rechts, y = oben, −z = vorne |
 | `rotation` | Grad: `[Neigung, Drehung, Rollen]` |
 | `width` | Breite in Metern (Höhe ergibt sich aus dem Seitenverhältnis) |
@@ -386,6 +418,8 @@ src/app/      Begleit-App
   App.*                    Hauptschleife, geteilte Texturen, Aktionen, Speichern
   WindowCaptureSource.*    Fenster spiegeln (Windows.Graphics.Capture), Maus-Eingaben, Wischen
   ImageSource.*            Kneeboard-Bilder (WIC)
+  ModelFile.*              liest .glb-Dateien (3D-Modelle)
+  ModelSource.*            gibt ein 3D-Modell an den Layer weiter
   HotkeyManager.*          globale Tastatur-Hotkeys
   KeyboardCapture.*        PC-Tastatur ins VR-Fenster (Low-Level-Keyboard-Hook)
   JoystickManager.*        DirectInput-Joystick-Tasten und -Kombinationen
@@ -397,9 +431,11 @@ src/starter/  Starter (EDOverlayBoardStarter.exe): VR-Modus / OpenXR-Runtime ums
 src/layer/    OpenXR-API-Layer (DLL)
   Layer.cpp                Loader-Verhandlung, abgefangene OpenXR-Funktionen
   OverlaySession.*         Swapchains, Quad-Layer, Greifen/Skalieren/Zentrieren
+  ModelRenderer.*          zeichnet 3D-Modelle für jedes Auge
   Input.*                  eigene Actions (in die Spiel-Bindings eingehängt), Handtracking
-src/common/   Ipc.h (Shared-Memory-Protokoll), VrMath.h, Log
-resources/    EDOverlayBoard_Layer.json (Layer-Manifest), config.example.json, Icon
+src/common/   Ipc.h (Shared-Memory-Protokoll), ModelIpc.h (3D-Modelle), GazeIpc.h / PoseIpc.h (für andere Programme), VrMath.h, Log
+resources/    EDOverlayBoard_Layer.json (Layer-Manifest), config.example.json, Icon, models (3D-Radios)
+tools/        make_radios.py erzeugt die 3D-Radios (Python mit numpy und Pillow)
 installer/    Inno-Setup-Skript und Build-Skript für den Installer
 ```
 

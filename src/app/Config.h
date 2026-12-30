@@ -11,7 +11,7 @@
 
 struct WindowConfig {
   std::string name = "Fenster";
-  std::string type = "window";  // "window" (capture a desktop window) | "images" (kneeboard pages)
+  std::string type = "window";  // "window" (capture a desktop window) | "images" (kneeboard pages) | "model" (3D)
 
   // type == "window"
   std::string titleContains;  // case-insensitive substring of the window title
@@ -30,6 +30,9 @@ struct WindowConfig {
   std::vector<std::string> images;  // explicit file list (relative to config dir)
   bool frame = true;                // draw a panel frame with title and page number around the pages
   int page = 0;
+
+  // type == "model"
+  std::string model;  // .glb file in resources\models (supplied) or in the folder "models" next to the config
 
   // placement (relative to the recentered head position, meters / degrees)
   Vec3 position{0.0f, 0.0f, -1.0f};

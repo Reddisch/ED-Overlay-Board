@@ -4,6 +4,7 @@
 #include "ImageSource.h"
 #include "Lang.h"
 #include "Log.h"
+#include "ModelSource.h"
 #include "Util.h"
 #include "WindowCaptureSource.h"
 
@@ -113,7 +114,9 @@ bool App::Init() {
 
 std::unique_ptr<ContentSource> App::MakeSource(const WindowConfig& c) {
   if (c.type == "images") return std::make_unique<ImageSource>(d3d_, c, cfg_.Dir());
-  if (c.type != "window") Log("Window '{}': unknown type '{}' (use \"window\" or \"images\")", c.name, c.type);
+  if (c.type == "model") return std::make_unique<ModelSource>(c, cfg_.Dir(), appInstance_, ++nextGeneration_);
+  if (c.type != "window")
+    Log("Window '{}': unknown type '{}' (use \"window\", \"images\" or \"model\")", c.name, c.type);
   return std::make_unique<WindowCaptureSource>(d3d_, c);
 }
 
@@ -161,7 +164,7 @@ void App::RebuildSlots() {
     s.seenWheel = w.pointerWheel;
     s.seenWheelX = w.pointerWheelX;
     w.active = 1;
-    w.texWidth = w.texHeight = w.texGeneration = w.contentVersion = 0;
+    w.texWidth = w.texHeight = w.texGeneration = w.contentVersion = w.modelGeneration = 0;
     s.pushPlacement = true;
   }
 }
@@ -456,6 +459,9 @@ void App::SyncShared() {
     w.texHeight = s.height;
     w.texGeneration = s.generation;
     w.contentVersion = s.version;
+    w.modelGeneration = s.source ? s.source->ModelGeneration() : 0;
+    c.TintFactor(w.modelTint);
+    w.modelTint[3] = c.EffectiveOpacity();
 
     if (s.pushPlacement) {  // config / settings window -> layer
       w.appPlacement = ipc::Placement::From(Pose::FromEulerDeg(c.position, c.rotation), c.width);
@@ -475,7 +481,7 @@ void App::SyncShared() {
     }
     if (w.clickSerial != s.seenClick) {
       s.seenClick = w.clickSerial;
-      if (!s.internal && !mouse) {
+      if (!s.internal && !mouse && c.type != "model") {
         PlayClick();
         s.source->OnClick(w.clickX, w.clickY);
         MarkDirty();

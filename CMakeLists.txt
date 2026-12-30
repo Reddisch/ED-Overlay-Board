@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(EDOverlayBoard VERSION 0.13.0 LANGUAGES CXX RC)
+project(EDOverlayBoard VERSION 0.14.0 LANGUAGES CXX RC)
 
 if(NOT WIN32)
   message(FATAL_ERROR "EDOverlayBoard is Windows-only (D3D11, Windows.Graphics.Capture, DirectInput).")
@@ -80,6 +80,8 @@ add_executable(EDOverlayBoard
   src/app/Gui.cpp
   src/app/HotkeyManager.cpp
   src/app/ImageSource.cpp
+  src/app/ModelFile.cpp
+  src/app/ModelSource.cpp
   src/app/JoystickManager.cpp
   src/app/KeyboardCapture.cpp
   src/app/LayerRegistration.cpp
@@ -108,6 +110,7 @@ add_library(EDOverlayBoard_Layer SHARED
   src/layer/Input.cpp
   src/layer/OverlaySession.cpp
   src/layer/Mirror.cpp
+  src/layer/ModelRenderer.cpp
   src/layer/D3D12Bridge.cpp
   src/common/Log.cpp
 )
@@ -141,9 +144,11 @@ add_custom_command(TARGET EDOverlayBoard POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/resources/EDOverlayBoard_Layer.json" "$<TARGET_FILE_DIR:EDOverlayBoard>"
   COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:EDOverlayBoard>/resources"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/resources/config.example.json" "$<TARGET_FILE_DIR:EDOverlayBoard>/resources"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/resources/models" "$<TARGET_FILE_DIR:EDOverlayBoard>/resources/models"
   VERBATIM)
 add_dependencies(EDOverlayBoard EDOverlayBoard_Layer)
 
 install(TARGETS EDOverlayBoard EDOverlayBoardStarter EDOverlayBoard_Layer RUNTIME DESTINATION .)
 install(FILES resources/EDOverlayBoard_Layer.json README.md README.de.md LICENSE DESTINATION .)
 install(FILES resources/config.example.json DESTINATION resources)
+install(DIRECTORY resources/models DESTINATION resources)

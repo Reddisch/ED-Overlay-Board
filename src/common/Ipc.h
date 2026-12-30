@@ -16,17 +16,22 @@
 namespace ipc {
 
 constexpr uint32_t kMagic = 0x424F4445;  // "EDOB"
-constexpr uint32_t kVersion = 11;
+constexpr uint32_t kVersion = 12;
 constexpr int kMaxWindows = 16;
 constexpr uint64_t kHeartbeatTimeoutMs = 3000;
 
-inline constexpr wchar_t kMappingName[] = L"Local\\EDOverlayBoard.State.v11";
-inline constexpr wchar_t kMutexName[] = L"Local\\EDOverlayBoard.Mutex.v11";
+inline constexpr wchar_t kMappingName[] = L"Local\\EDOverlayBoard.State.v12";
+inline constexpr wchar_t kMutexName[] = L"Local\\EDOverlayBoard.Mutex.v12";
 
 // Name of a shared D3D11 texture (NT handle + keyed mutex, BGRA8). `generation` is unique
 // within one app instance, so a name is never reused while the layer may still hold it.
 inline std::wstring TextureName(uint32_t appInstance, uint32_t generation) {
   return L"Local\\EDOverlayBoard.Tex." + std::to_wstring(appInstance) + L"." + std::to_wstring(generation);
+}
+
+// 3D model (app -> layer), see ModelIpc.h. Unique like TextureName.
+inline std::wstring ModelName(uint32_t appInstance, uint32_t generation) {
+  return L"Local\\EDOverlayBoard.Model." + std::to_wstring(appInstance) + L"." + std::to_wstring(generation);
 }
 
 // Spectator mirror (layer -> app): the game's picture with the overlay windows on top, created
@@ -79,6 +84,10 @@ struct Window {
   uint32_t texWidth, texHeight;
   uint32_t texGeneration;   // changes whenever the shared texture is recreated
   uint32_t contentVersion;  // changes whenever the pixels change
+
+  // 3D model instead of a flat picture (app -> layer), 0 = none; see ModelName
+  uint32_t modelGeneration;
+  float modelTint[4];  // filter color and opacity (flat pictures have them baked into the pixels)
 
   Placement appPlacement;  // app -> layer (config at startup)
   uint32_t appPlacementSerial;

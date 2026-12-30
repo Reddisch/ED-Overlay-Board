@@ -58,7 +58,10 @@ OverlaySession::OverlaySession(const Params& p)
 }
 
 OverlaySession::~OverlaySession() {
-  for (auto& w : windows_) DestroySwapchain(w.swapchain);
+  for (auto& w : windows_) {
+    DestroySwapchain(w.swapchain);
+    DestroySwapchain(w.modelSwapchain);
+  }
   DestroySwapchain(cursor_);
   DestroySwapchain(frameHover_);
   DestroySwapchain(frameZone_);
@@ -131,6 +134,7 @@ void OverlaySession::Init() {
   quads_.reserve(ipc::kMaxWindows * 5 + 4);
   mirrorQuads_.reserve(quads_.capacity());
   colorScales_.reserve(ipc::kMaxWindows + 1);
+  models_ = std::make_unique<ModelRenderer>(device_.Get(), context_.Get());
   mirror_ = std::make_unique<Mirror>(device_.Get(), context_.Get(), GetCurrentProcessId());
   Log("Overlay session ready ({}, swapchain format {})", bridge_ ? "D3D12" : "D3D11", format_);
 }
@@ -273,6 +277,7 @@ void OverlaySession::ResetWindows() {
     w.openedGen = 0;
     w.copiedVersion = 0;
     w.mipVersion = 0;
+    w.openedModelGen = 0;
     w.appPlacementSerial = 0;
     w.placementDirty = w.clickPending = false;
   }
@@ -360,6 +365,8 @@ void OverlaySession::SyncIpc() {
     w.texH = sw.texHeight;
     w.texGen = sw.texGeneration;
     w.contentVersion = sw.contentVersion;
+    w.modelGen = sw.modelGeneration;
+    std::copy(std::begin(sw.modelTint), std::end(sw.modelTint), w.modelTint);
 
     bool grabbed = grabs_[0].window == i || grabs_[1].window == i;
     if (sw.appPlacementSerial != w.appPlacementSerial && !grabbed) {
@@ -549,6 +556,32 @@ void OverlaySession::PublishGaze() {
   });
 }
 
+void OverlaySession::PublishPoses() {
+  static_assert(poses::kMaxWindows == ipc::kMaxWindows, "one pose entry per window slot");
+  const auto write = [](const Pose& p, float position[3], float orientation[4]) {
+    const Quat q = p.ToQuat();
+    position[0] = p.t.x, position[1] = p.t.y, position[2] = p.t.z;
+    orientation[0] = q.x, orientation[1] = q.y, orientation[2] = q.z, orientation[3] = q.w;
+  };
+  poses_.Write([&](poses::State& s) {
+    s.count = poses::kMaxWindows;
+    s.headValid = headValid_ ? 1 : 0;
+    write(head_, s.headPosition, s.headOrientation);
+    for (int i = 0; i < ipc::kMaxWindows; ++i) {
+      const Win& w = windows_[i];
+      poses::Entry& e = s.windows[i];
+      std::memset(&e, 0, sizeof(e));
+      if (!w.active || !connected_ || !centered_) continue;  // before the first recenter: no real place yet
+      strncpy_s(e.name, w.name.c_str(), _TRUNCATE);
+      e.active = 1;
+      e.shown = Shown(i) ? 1 : 0;
+      write(World(w), e.position, e.orientation);
+      e.width = w.width;
+      e.height = w.Height();
+    }
+  });
+}
+
 bool OverlaySession::PointOnPlane(const Win& w, const Pose& ray, Vec3& local) const {
   Pose inv = World(w).Inverse();
   Vec3 o = inv.Apply(ray.t);
@@ -566,6 +599,25 @@ bool OverlaySession::Intersect(const Win& w, const Pose& ray, float margin, floa
   Pose inv = World(w).Inverse();
   Vec3 o = inv.Apply(ray.t);
   Vec3 d = inv.Rotate(ray.Forward());
+  if (w.modelGen) {  // a model can be pointed at from all sides: its bounding box
+    const Vec3 h = w.ModelHalf();
+    const float from[3]{o.x, o.y, o.z}, dir[3]{d.x, d.y, d.z}, half[3]{h.x, h.y, h.z};
+    float t0 = 0.0f, t1 = kMaxPointDistance;
+    for (int k = 0; k < 3; ++k) {
+      const float e = half[k] + margin;
+      if (std::fabs(dir[k]) < 1e-6f) {
+        if (std::fabs(from[k]) > e) return false;
+        continue;
+      }
+      const float a = (-e - from[k]) / dir[k], b = (e - from[k]) / dir[k];
+      t0 = std::max(t0, std::min(a, b));
+      t1 = std::min(t1, std::max(a, b));
+    }
+    if (t0 > t1) return false;
+    dist = t0;
+    local = o + d * t0;
+    return true;
+  }
   if (std::fabs(d.z) < 1e-5f) return false;
   float t = -o.z / d.z;
   if (t < 0 || t > kMaxPointDistance) return false;
@@ -633,7 +685,8 @@ void OverlaySession::UpdateInteraction(float dt) {
         float d;
         Vec3 local;
         if (!Intersect(w, aim, w.locked || w.interactive ? 0.0f : GrabMargin(w), d, local)) continue;
-        const bool inside = std::fabs(local.x) <= w.width * 0.5f && std::fabs(local.y) <= w.Height() * 0.5f;
+        const bool inside =
+            w.modelGen || (std::fabs(local.x) <= w.width * 0.5f && std::fabs(local.y) <= w.Height() * 0.5f);
         // a hit on a window itself beats a hit on the (invisible) margin of another one
         if (hit.window < 0 || (inside && !hit.inside) || (inside == hit.inside && d < hit.distance))
           hit = {i, d, local, inside, false};
@@ -641,7 +694,8 @@ void OverlaySession::UpdateInteraction(float dt) {
       if (hit.window >= 0) {
         const Win& w = windows_[hit.window];
         const float v = 0.5f - hit.local.y / std::max(w.Height(), 1e-3f);
-        hit.zone = !w.locked && !w.interactive && (!hit.inside || (w.mouse && v < w.headerFraction));
+        // nothing to click on a model: trigger and pinch move it as well
+        hit.zone = !w.locked && !w.interactive && (!hit.inside || w.modelGen || (w.mouse && v < w.headerFraction));
       }
     }
     hover_[h] = hit;
@@ -793,7 +847,13 @@ void OverlaySession::UpdateContent() {
     if (!w.active) {
       if (w.swapchain.handle) DestroySwapchain(w.swapchain);
       w.hasImage = false;
+      w.modelGen = 0;
+      UpdateModel(i);
       continue;
+    }
+    if (w.modelGen != w.openedModelGen || w.modelGen) {
+      UpdateModel(i);
+      if (w.modelGen) continue;
     }
     if (!w.visible) {
       SetStatus(i, "hidden");
@@ -877,6 +937,26 @@ void OverlaySession::UpdateContent() {
       SetStatus(i, "copy failed: " + lastError_);
     }
   }
+}
+
+void OverlaySession::UpdateModel(int i) {
+  Win& w = windows_[i];
+  if (w.modelGen != w.openedModelGen) {
+    w.openedModelGen = w.modelGen;
+    w.model.reset();
+    w.hasImage = false;
+    w.modelDrawn = false;
+    if (!w.modelGen) {  // no model (any more)
+      w.modelTarget = {};
+      DestroySwapchain(w.modelSwapchain);
+      w.swapchainDirty = true;  // a flat picture shows again
+      return;
+    }
+    std::string error;
+    w.model = models_->Open(ipc::ModelName(appInstance_, w.modelGen), error);
+    SetStatus(i, w.model ? "3D model loaded" : "3D model: " + error);
+  }
+  if (w.modelGen) w.hasImage = w.model != nullptr;
 }
 
 bool OverlaySession::EnsureMipTexture(Win& w, uint32_t width, uint32_t height) {
@@ -972,6 +1052,76 @@ void OverlaySession::UpdateAnimations(float dt) {
   }
 }
 
+void OverlaySession::RenderModels(const XrFrameEndInfo* info) {
+  constexpr uint32_t kStep = 128, kMaxSize = 1536;
+  for (auto& w : windows_) w.modelDrawn = false;
+  if (!headValid_) return;
+  for (uint32_t i = 0; i < info->layerCount; ++i) {
+    const auto* l = info->layers[i];
+    if (!l || l->type != XR_TYPE_COMPOSITION_LAYER_PROJECTION) continue;
+    const auto* p = reinterpret_cast<const XrCompositionLayerProjection*>(l);
+    if (p->viewCount >= 2 && p->views) {
+      const float d = (ToPose(p->views[0].pose).t - ToPose(p->views[1].pose).t).Length();
+      if (d > 0.045f && d < 0.085f) eyeDistance_ = d;  // anything else is not a pair of human eyes
+    }
+    break;
+  }
+  const Vec3 eyes[2] = {head_.Apply({-0.5f * eyeDistance_, 0, 0}), head_.Apply({0.5f * eyeDistance_, 0, 0})};
+  const float density = (pixelsPerRadian_ > 0.0f ? pixelsPerRadian_ : 1000.0f) * std::clamp(sharpness_, 0.5f, 1.5f);
+
+  for (int i = 0; i < ipc::kMaxWindows; ++i) {
+    Win& w = windows_[i];
+    if (!w.active || !w.model || w.anim <= 0.0f) continue;
+    const Pose world = World(w);
+    // show / hide animation: every effect grows the model
+    const float grow = w.anim < 1.0f ? std::max(0.02f, EaseOutBack(std::clamp(w.anim, 0.0f, 1.0f))) : 1.0f;
+    ModelRenderer::View* v = w.modelViews;
+    if (!ModelRenderer::Fit(world, w.ModelHalf() * grow, eyes, v)) continue;  // the head is inside of it
+    uint32_t needW = 0, needH = 0;
+    for (int e = 0; e < 2; ++e) {
+      const float dist = std::max((v[e].quad.t - eyes[e]).Length(), 0.05f);
+      const auto pixels = [&](float size) {
+        return std::clamp(static_cast<uint32_t>(2.0f * std::atan(0.5f * size / dist) * density), 32u, kMaxSize);
+      };
+      v[e].pixelWidth = pixels(v[e].width);
+      v[e].pixelHeight = pixels(v[e].height);
+      needW = std::max(needW, v[e].pixelWidth);
+      needH = std::max(needH, v[e].pixelHeight);
+    }
+    // new textures only when it no longer fits, or is far too large
+    uint32_t cw = w.modelSwapchain.width / 2, ch = w.modelSwapchain.height;
+    if (!w.modelSwapchain.handle || cw < needW || ch < needH || cw > 3 * needW + kStep || ch > 3 * needH + kStep) {
+      const auto roomy = [](uint32_t n) { return std::min(kMaxSize, (n + n / 4 + kStep - 1) / kStep * kStep); };
+      cw = roomy(needW);
+      ch = roomy(needH);
+      DestroySwapchain(w.modelSwapchain);
+      if (!CreateSwapchain(cw * 2, ch, w.modelSwapchain)) {
+        SetStatus(i, std::format("3D model: cannot create swapchain {}x{}", cw * 2, ch));
+        continue;
+      }
+    }
+    if (!models_->EnsureTarget(w.modelTarget, cw, ch)) {
+      SetStatus(i, "3D model: " + models_->Error());
+      continue;
+    }
+    ModelRenderer::Look look;
+    std::copy(w.modelTint, w.modelTint + 3, look.tint);
+    look.opacity = w.modelTint[3];
+    if (!w.locked)
+      look.highlight = grabs_[0].window == i || grabs_[1].window == i ? 1.0f
+                       : hover_[0].window == i || hover_[1].window == i ? 0.45f
+                                                                        : 0.0f;
+    lastError_.clear();
+    bool drawn = false;
+    const bool ok = WriteSwapchain(w.modelSwapchain, [&](ID3D11Texture2D* dst) {
+      drawn = models_->Render(*w.model, world, w.ModelScale() * grow, v, look, w.modelTarget);
+      if (drawn) context_->CopySubresourceRegion(dst, 0, 0, 0, 0, w.modelTarget.picture.Get(), 0, nullptr);
+    });
+    w.modelDrawn = ok && drawn && lastError_.empty();
+    SetStatus(i, w.modelDrawn ? "showing 3D model" : "3D model: cannot draw " + lastError_);
+  }
+}
+
 int OverlaySession::ChooseMipLevel(const Win& w) const {
   if (w.mipLevels <= 1 || pixelsPerRadian_ <= 0.0f || !headValid_) return std::min(w.level, int(w.mipLevels) - 1);
   float dist = std::max((World(w).t - head_.t).Length(), 0.1f);
@@ -1022,10 +1172,43 @@ void OverlaySession::BuildLayers(const XrFrameEndInfo* info) {
     return &quads_.back();
   };
 
+  // Models among each other: the far ones first, the near ones cover them. Windows keep their order.
+  int order[ipc::kMaxWindows], modelIndex[ipc::kMaxWindows], modelCount = 0;
   for (int i = 0; i < ipc::kMaxWindows; ++i) {
+    order[i] = i;
+    if (windows_[i].modelDrawn) modelIndex[modelCount++] = i;
+  }
+  std::sort(modelIndex, modelIndex + modelCount, [&](int a, int b) {
+    return (World(windows_[a]).t - head_.t).Length() > (World(windows_[b]).t - head_.t).Length();
+  });
+  for (int i = 0, k = 0; i < ipc::kMaxWindows; ++i)
+    if (windows_[i].modelDrawn) order[i] = modelIndex[k++];
+
+  for (const int i : order) {
     const Win& w = windows_[i];
     if (w.anim <= 0.0f || !w.active || !w.hasImage) continue;  // Shown(), or still animating out
     Pose world = World(w);
+    if (w.modelGen) {
+      if (!w.modelDrawn || layers_.size() + 2 > maxLayers_) continue;  // never for one eye only
+      for (int e = 0; e < 2; ++e) {
+        const auto& v = w.modelViews[e];
+        auto* q = addQuad(w.modelSwapchain, w.modelTarget.srv.Get(), v.quad, v.width, v.height, true);
+        if (!q) break;
+        q->layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;  // premultiplied
+        q->eyeVisibility = e == 0 ? XR_EYE_VISIBILITY_LEFT : XR_EYE_VISIBILITY_RIGHT;
+        const auto left = static_cast<int32_t>(e * w.modelTarget.eyeWidth);
+        q->subImage.imageRect = {{left, 0}, {static_cast<int32_t>(v.pixelWidth), static_cast<int32_t>(v.pixelHeight)}};
+        if (e == 1) {
+          mirrorQuads_.pop_back();  // the mirror shows the left eye
+        } else {
+          Mirror::Quad& mq = mirrorQuads_.back();
+          mq.uv[2] = static_cast<float>(v.pixelWidth) / static_cast<float>(w.modelSwapchain.width);
+          mq.uv[3] = static_cast<float>(v.pixelHeight) / static_cast<float>(w.modelSwapchain.height);
+          mq.premultiplied = true;
+        }
+      }
+      continue;
+    }
     float h = w.Height();
     if (h <= 0.0f) continue;
 
@@ -1117,6 +1300,12 @@ void OverlaySession::BuildLayers(const XrFrameEndInfo* info) {
       if (hv.window < 0 || grabs_[h].window >= 0 || !windows_[hv.window].pointerDot) continue;
       if (h == 1 && headAim_ && hover_[0].window == hv.window && grabs_[0].window < 0) continue;  // same dot
       Vec3 at = hv.local;
+      if (windows_[hv.window].modelGen) {  // somewhere on its box: the dot faces the eyes
+        const Vec3 p = World(windows_[hv.window]).Apply(at);
+        const Vec3 dir = (p - head_.t).Normalized();
+        addQuad(cursor_, cursor_.srv.Get(), Pose::LookRotation(p - dir * 0.004f, dir), kCursorSize, kCursorSize, true);
+        continue;
+      }
       at.z += 0.004f;
       addQuad(cursor_, cursor_.srv.Get(), World(windows_[hv.window]) * Pose::Translation(at), kCursorSize, kCursorSize,
               true);
@@ -1341,6 +1530,7 @@ XrResult OverlaySession::EndFrame(const XrFrameEndInfo* info) {
     UpdateHeadFollow(dt);
     UpdateGaze();
     PublishGaze();
+    PublishPoses();
     if (centered_) SummonWindows();
     actions_.FrameTick(session_);  // attaches + syncs our actions when the game has none
     input_.Update(localSpace_, info->displayTime, head_, headValid_);
@@ -1358,6 +1548,7 @@ XrResult OverlaySession::EndFrame(const XrFrameEndInfo* info) {
     UpdatePixelDensity(info);
     UpdateContent();
     UpdateAnimations(dt);
+    RenderModels(info);
     BuildLayers(info);
     RenderMirror(info, true);
 

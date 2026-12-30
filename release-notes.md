@@ -1,15 +1,21 @@
-## Neu in 0.13.0
+## Neu in 0.14.0
 
-**Das Overlay funktioniert jetzt auch mit Direct3D 12.** Programme zur Frame Generation wie VectorXR stellen Elite auf
-Direct3D 12 um. Bisher schaltete sich das Overlay dann ab. Jetzt sind Fenster, Zeiger und VR-Menü auch dort da, und an
-der Reihenfolge der OpenXR-Layer muss man für VectorXR nichts ändern.
+**3D-Modelle im Cockpit.** Der neue Fenstertyp *3D-Modell* zeigt Gegenstände mit echter Tiefe und von allen Seiten. In VR
+greifen, drehen und hinstellen, wo man will. Drei Radios sind dabei, eigene `.glb`-Modelle gehen auch.
 
-**Auch das Zuschauerfenster für OBS** läuft in Direct3D-12-Sessions.
+![Röhrenradio, Kofferradio und Küchenradio](https://raw.githubusercontent.com/Reddisch/ED-Overlay-Board/v0.14.0/docs/images/radios.png)
 
-Getestet mit VectorXR 0.21.0 auf einer Quest 3 mit Virtual Desktop (VDXR) und einer NVIDIA-Grafikkarte. Wer andere
-Headsets, Grafikkarten oder Programme nutzt: Rückmeldungen sind willkommen. Mit Direct3D 11 bleibt alles wie bisher.
+**Das Radio spielt von dort, wo es steht.** Nennt man das Fenster `Lautsprecher`, kommt der Ton von
+[ED Webradio](https://github.com/Reddisch/ED-Webradio/releases) (ab 1.1.0 Beta 2, mit Kopfhörern) aus dieser Richtung,
+auch wenn man den Kopf dreht.
 
-Danke an nabel0 für den Hinweis, die Logs und die Tests!
+**Coolie-Hats** (z. B. am Thrustmaster T.16000M und TWCS Throttle) lassen sich wie Tasten belegen, eine Aktion pro
+Richtung.
+
+Noch nicht ausprobiert: 3D-Modelle in Direct3D-12-Sessions (z. B. mit VectorXR) und das Greifen von Modellen per
+Handtracking. Rückmeldungen sind willkommen.
+
+**Update:** Elite und ED Overlay Board vorher beenden, App und Layer müssen dieselbe Version haben.
 
 **Installation:** `EDOverlayBoard-Setup-<Version>.exe` herunterladen und ausführen. Meldet Windows
 „Der Computer wurde durch Windows geschützt“: **Weitere Informationen** → **Trotzdem ausführen**.
@@ -18,18 +24,24 @@ Quellcode gebaut.
 
 ---
 
-## New in 0.13.0
+## New in 0.14.0
 
-**The overlay now works with Direct3D 12 as well.** Frame generation tools such as VectorXR switch Elite to Direct3D 12.
-Until now the overlay turned itself off in that case. Windows, pointer and VR menu are now available there too, and you
-don't have to change the order of the OpenXR layers for VectorXR.
+**3D models in the cockpit.** The new window type *3D model* shows objects with real depth and from all sides. Grab them
+in VR, turn them and put them where you like. Three radios are included, and you can add your own `.glb` models.
 
-**The spectator window for OBS** also works in Direct3D 12 sessions.
+![Valve radio, portable radio and kitchen radio](https://raw.githubusercontent.com/Reddisch/ED-Overlay-Board/v0.14.0/docs/images/radios.png)
 
-Tested with VectorXR 0.21.0 on a Quest 3 with Virtual Desktop (VDXR) and an NVIDIA graphics card. If you use another
-headset, graphics card or tool, feedback is welcome. Nothing changes with Direct3D 11.
+**The radio plays from where it stands.** Name the window `Speaker` and the sound of
+[ED Webradio](https://github.com/Reddisch/ED-Webradio/releases) (1.1.0 beta 2 or newer, with headphones) comes from that
+direction, also when you turn your head.
 
-Thanks to nabel0 for the report, the logs and the testing!
+**Hat switches** (e.g. on the Thrustmaster T.16000M and TWCS Throttle) can be bound like buttons, one action per
+direction.
+
+Not tried yet: 3D models in Direct3D 12 sessions (e.g. with VectorXR) and grabbing models by hand tracking. Feedback is
+welcome.
+
+**Update:** close Elite and ED Overlay Board first, app and layer must have the same version.
 
 **Installation:** download and run `EDOverlayBoard-Setup-<version>.exe`. If Windows says
 "Windows protected your PC": **More info** → **Run anyway**. The installer has no paid code signing

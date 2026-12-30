@@ -2,10 +2,12 @@
 
 #include "D3D12Bridge.h"
 #include "GazeIpc.h"
+#include "PoseIpc.h"
 #include "Input.h"
 #include "Ipc.h"
 #include "Log.h"
 #include "Mirror.h"
+#include "ModelRenderer.h"
 #include "XrIncludes.h"
 
 #include <deque>
@@ -124,7 +126,22 @@ class OverlaySession {
     bool lockedMessageShown = false;
     std::string status;  // last logged state (diagnostics)
 
+    // 3D model instead of a flat picture: drawn for each eye, both side by side in one swapchain
+    uint32_t modelGen = 0, openedModelGen = 0;
+    float modelTint[4]{1, 1, 1, 1};
+    std::unique_ptr<ModelRenderer::Model> model;
+    ModelRenderer::Target modelTarget;
+    ModelRenderer::View modelViews[2];
+    Swapchain modelSwapchain;
+    bool modelDrawn = false;  // modelSwapchain and modelViews belong to this frame
+    float ModelScale() const { return model ? width / model->size[0] : 0.0f; }
+    Vec3 ModelHalf() const {
+      const float s = 0.5f * ModelScale();
+      return model ? Vec3{model->size[0] * s, model->size[1] * s, model->size[2] * s} : Vec3{};
+    }
+
     float Height() const {
+      if (modelGen) return model ? model->size[1] * ModelScale() : 0;
       return mipW ? width * static_cast<float>(mipH) / static_cast<float>(mipW) : 0;
     }
   };
@@ -156,6 +173,7 @@ class OverlaySession {
   void UpdateHead(XrTime time);
   void UpdateGaze();
   void PublishGaze();  // for other programs: which window is looked at (GazeIpc.h)
+  void PublishPoses();  // for other programs: where the head and the windows are (PoseIpc.h)
   void SummonWindows();
   void UpdateHeadFollow(float dt);  // the VR menu stays in the middle of the view
   bool Shown(int i) const {  // drawn and interactive this frame
@@ -168,6 +186,8 @@ class OverlaySession {
   void StartGrab(int h, const Hover& hit);
   void ReleaseGrab(int h);
   void UpdateContent();
+  void UpdateModel(int i);                        // load / unload
+  void RenderModels(const XrFrameEndInfo* info);  // every frame, for the current eye positions
   void UpdateAnimations(float dt);
   void UpdatePixelDensity(const XrFrameEndInfo* info);
   int ChooseMipLevel(const Win& w) const;
@@ -209,6 +229,7 @@ class OverlaySession {
 
   ipc::SharedState shm_;
   gaze::Publisher gaze_;
+  poses::Publisher poses_;
   uint64_t nextOpenTry_ = 0;
   bool connected_ = false;
   bool wasConnected_ = false;
@@ -274,6 +295,8 @@ class OverlaySession {
     std::string error;
   } eyeCopy_;
   int eyeCopyMissing_ = 0;  // frames in a row without a matching copy
+  std::unique_ptr<ModelRenderer> models_;
+  float eyeDistance_ = 0.064f;  // meters, from the game's own views
   std::unique_ptr<Mirror> mirror_;
   std::vector<Mirror::Quad> mirrorQuads_;  // the overlay quads of this frame, for the mirror
   bool mirrorEnabled_ = false;

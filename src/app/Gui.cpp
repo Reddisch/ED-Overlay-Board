@@ -4,6 +4,7 @@
 #include "Lang.h"
 #include "LayerRegistration.h"
 #include "Log.h"
+#include "ModelSource.h"
 #include "Util.h"
 
 #include <imgui.h>
@@ -377,10 +378,11 @@ void SettingsWindow::DrawWindowsTab() {
     app_.ConfigChanged(false);
   }
 
-  int type = w.type == "images" ? 1 : 0;
+  int type = w.type == "images" ? 1 : w.type == "model" ? 2 : 0;
   if (ImGui::Combo(T("Typ###type", "Type###type"), &type,
-                   T("Programmfenster spiegeln\0Bilder (Kneeboard)\0", "Mirror a program window\0Images (kneeboard)\0"))) {
-    w.type = type == 1 ? "images" : "window";
+                   T("Programmfenster spiegeln\0Bilder (Kneeboard)\0" "3D-Modell\0",
+                     "Mirror a program window\0Images (kneeboard)\0" "3D model\0"))) {
+    w.type = type == 1 ? "images" : type == 2 ? "model" : "window";
     if (type == 1 && w.folder.empty()) w.folder = "klemmbrett";
     app_.ConfigChanged(false);
   }
@@ -451,6 +453,26 @@ void SettingsWindow::DrawWindowsTab() {
                                     "Hold still for about 0.5 s first, then drag = normal mouse drag\n"
                                     "(sliders, scroll bars, selecting text)."));
     }
+  } else if (w.type == "model") {
+    if (ImGui::BeginCombo(T("Modell###model", "Model###model"), w.model.empty() ? "-" : w.model.c_str())) {
+      if (ImGui::IsWindowAppearing()) models_ = ModelSource::List(cfg.Dir());
+      for (const auto& name : models_)
+        if (ImGui::Selectable(name.c_str(), name == w.model) && name != w.model) {
+          w.model = name;
+          if (const float width = ModelSource::NaturalWidth(name, cfg.Dir()); width > 0.0f) {
+            w.width = std::clamp(width, 0.05f, 3.0f);
+            app_.PlacementEdited(i);
+          }
+          app_.ConfigChanged(false);
+        }
+      ImGui::EndCombo();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(T("Eigene...", "Own..."))) OpenFolder(ModelSource::UserFolder(cfg.Dir()));
+    ImGui::TextDisabled("%s", T("Eigene Modelle als .glb in diesen Ordner legen. Im VR: mit Grip, Trigger oder Pinch\n"
+                                "greifen, frei drehen und verschieben.",
+                                "Put your own models (.glb) into this folder. In VR: grab with grip, trigger or pinch,\n"
+                                "turn and move freely."));
   } else {
     if (ImGui::Checkbox(T("Rahmen mit Titel und Seitenzahl###frame", "Frame with title and page number###frame"),
                         &w.frame))

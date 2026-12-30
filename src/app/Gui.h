@@ -59,6 +59,7 @@ class SettingsWindow {
   bool learningJoystick_ = false;
   std::string nameBeforeEdit_;
   std::vector<WindowCaptureSource::WindowInfo> windowList_;
+  std::vector<std::string> models_;  // 3D models to choose from (read when the list opens)
 };
 
 // VR quick menu: rendered off-screen with Dear ImGui and shown in VR like any other window.

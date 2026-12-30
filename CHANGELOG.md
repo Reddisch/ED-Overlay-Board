@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
+- **3D models:** a new window type shows `.glb` models in the cockpit, with real depth and from all sides. Grab them with
+  grip, trigger or pinch, turn and move them freely. Three radios are included (valve radio, portable radio, kitchen
+  radio), tested in VR; your own models go into the folder `models` next to `config.json`
+- App and layer have to be updated together (new version of the shared memory between them)
+- Positions for other programs: where the head and the windows are, in the read-only shared memory
+  `Local\EDOverlayBoard.Poses.v1` (`src/common/PoseIpc.h`). ED Webradio uses it to let the radio sound from a
+  loudspeaker or one of the 3D radios that is moved around in the cockpit with the controllers
 - Joystick bindings: hat switches (POV / coolie hat, e.g. on the Thrustmaster T.16000M and TWCS Throttle) can be bound
   like buttons, one action per direction (up, right, down, left). Before, they were not detected at all
 

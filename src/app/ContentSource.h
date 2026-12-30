@@ -30,5 +30,6 @@ class ContentSource {
   virtual void NextPage() {}
   virtual void PrevPage() {}
   virtual int Page() const { return 0; }
+  virtual uint32_t ModelGeneration() const { return 0; }  // 3D model instead of a picture (ModelSource), 0 = none
   virtual std::string Status() const { return {}; }  // human readable, for the settings window
 };
