@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <future>
 #include <string>
 #include <vector>
 
@@ -64,7 +65,11 @@ class JoystickManager {
     GUID armedDevice{};
   };
 
-  void Enumerate();
+  using DeviceList = std::vector<DIDEVICEINSTANCEW>;
+  static DeviceList FindDevices(IDirectInput8W* di);
+  void AddDevices(const DeviceList& found);
+  void Enumerate();        // blocks (~0.15 s, longer with some devices)
+  void EnumerateInBackground();
   bool Read(Device& d);
   void UpdateDeferred();
   void Learn(const Device& d);
@@ -74,6 +79,7 @@ class JoystickManager {
   std::vector<Device> devices_;
   std::vector<Binding> bindings_;
   std::chrono::steady_clock::time_point nextEnum_{};
+  std::future<DeviceList> search_;  // running search for new devices
 
   bool learning_ = false, learnDone_ = false, learnHasDevice_ = false;
   GUID learnDevice_{};

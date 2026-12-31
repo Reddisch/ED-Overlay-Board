@@ -4,6 +4,9 @@
 
 - Fixed: windows stayed invisible in VR (3D models were visible) when Windows ran the app and the game on different
   graphics cards, e.g. integrated graphics and graphics card. The app now switches to the card of the game
+- Fixed: all windows disappeared for a few seconds when the app was blocked, e.g. by an SSD that did not respond
+- Searching for joysticks no longer interrupts the app every 5 seconds (stutter in the VR menu)
+- Log: long interruptions of the app and changes of *Only show when looking at it* are recorded
 
 ## 0.14.1
 

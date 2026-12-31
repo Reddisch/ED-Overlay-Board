@@ -74,19 +74,53 @@ void JoystickManager::UpdateDeferred() {
   }
 }
 
-void JoystickManager::Enumerate() {
-  if (!di_) return;
-  nextEnum_ = std::chrono::steady_clock::now() + 5s;
-
-  std::vector<DIDEVICEINSTANCEW> found;
-  di_->EnumDevices(
+JoystickManager::DeviceList JoystickManager::FindDevices(IDirectInput8W* di) {
+  DeviceList found;
+  di->EnumDevices(
       DI8DEVCLASS_GAMECTRL,
       [](LPCDIDEVICEINSTANCEW inst, LPVOID ctx) -> BOOL {
-        static_cast<std::vector<DIDEVICEINSTANCEW>*>(ctx)->push_back(*inst);
+        static_cast<DeviceList*>(ctx)->push_back(*inst);
         return DIENUM_CONTINUE;
       },
       &found, DIEDFL_ATTACHEDONLY);
+  return found;
+}
 
+void JoystickManager::Enumerate() {
+  if (!di_) return;
+  nextEnum_ = std::chrono::steady_clock::now() + 5s;
+  AddDevices(FindDevices(di_.get()));
+}
+
+// Looking for devices takes so long that the VR menu would stutter: it runs on another thread, with a
+// DirectInput object of its own. The devices found are opened here, on the main thread.
+void JoystickManager::EnumerateInBackground() {
+  if (search_.valid()) {
+    if (search_.wait_for(0s) != std::future_status::ready) return;
+    nextEnum_ = std::chrono::steady_clock::now() + 5s;
+    try {
+      AddDevices(search_.get());
+    } catch (const std::exception& e) {
+      Log("Joystick: search failed: {}", e.what());
+    }
+    return;
+  }
+  if (std::chrono::steady_clock::now() < nextEnum_) return;
+  nextEnum_ = std::chrono::steady_clock::now() + 5s;
+  try {
+    search_ = std::async(std::launch::async, [] {
+      winrt::com_ptr<IDirectInput8W> di;
+      if (FAILED(DirectInput8Create(GetModuleHandleW(nullptr), DIRECTINPUT_VERSION, IID_IDirectInput8W, di.put_void(),
+                                    nullptr)))
+        return DeviceList{};
+      return FindDevices(di.get());
+    });
+  } catch (const std::exception& e) {
+    Log("Joystick: cannot start the search: {}", e.what());
+  }
+}
+
+void JoystickManager::AddDevices(const DeviceList& found) {
   for (const auto& inst : found) {
     bool known = std::any_of(devices_.begin(), devices_.end(),
                              [&](const Device& d) { return IsEqualGUID(d.guid, inst.guidInstance); });
@@ -129,7 +163,7 @@ bool JoystickManager::Read(Device& d) {
 std::vector<int> JoystickManager::Poll() {
   std::vector<int> fired;
   if (!di_) return fired;
-  if (std::chrono::steady_clock::now() >= nextEnum_) Enumerate();
+  EnumerateInBackground();
 
   for (auto it = devices_.begin(); it != devices_.end();) {
     if (!Read(*it)) {

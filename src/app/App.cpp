@@ -54,20 +54,41 @@ App::~App() {
 int App::Run(const std::filesystem::path& configPath) {
   if (!cfg_.Load(configPath)) return 1;
   i18n::Apply(cfg_.language);
+  loggedLook_ = cfg_.lookToShow;
   if (!Init()) return 1;
 
   Log("Running. Settings: tray icon (double-click), quit via its menu. Start Elite Dangerous in VR - the windows "
       "appear there.");
   OpenSettings();
+  lastTick_ = GetTickCount64();
+  keepAlive_ = std::jthread([this](std::stop_token stop) { KeepAlive(stop); });
   while (!quit_) {
     // ~60 Hz, but wake up immediately for window/hotkey messages
     MsgWaitForMultipleObjects(0, nullptr, FALSE, 16, QS_ALLINPUT);
     Tick();
+    const uint64_t now = GetTickCount64(), before = lastTick_.exchange(now);
+    if (now - before > 1000) Log("Main loop was blocked for {} ms (slow disk or device?)", now - before);
   }
 
+  keepAlive_.request_stop();
+  keepAlive_.join();
   if (auto lock = shm_.Acquire(100)) shm_.Get()->appHeartbeat = 0;  // tell the layer we are gone
   SaveIfIdle(true);
   return 0;
+}
+
+// The main loop can block for seconds, e.g. when the SSD does not answer while a file is read or
+// written. The layer would take the app for closed and hide everything, so the heartbeat has its own
+// thread, which must not touch files (no Log here). An app that hangs for good is still given up.
+void App::KeepAlive(std::stop_token stop) {
+  constexpr uint64_t kGiveUpMs = 60000;
+  auto* beat = reinterpret_cast<volatile LONG64*>(&shm_.Get()->appHeartbeat);
+  while (!stop.stop_requested()) {
+    const uint64_t now = GetTickCount64();
+    // no mutex: the main thread may be holding it while it is blocked
+    if (now - std::min(now, lastTick_.load()) < kGiveUpMs) InterlockedExchange64(beat, static_cast<LONG64>(now));
+    Sleep(100);
+  }
 }
 
 bool App::Init() {
@@ -215,6 +236,10 @@ void App::UpdateHotkeyFocus() {
 }
 
 void App::ConfigChanged(bool structural) {
+  if (cfg_.lookToShow != loggedLook_) {
+    loggedLook_ = cfg_.lookToShow;
+    Log("Only show when looking at it: {}", loggedLook_ ? "on" : "off");
+  }
   if (structural) {
     RebuildSlots();
   } else {

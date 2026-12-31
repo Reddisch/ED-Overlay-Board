@@ -18,6 +18,7 @@
 #include <chrono>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 class SettingsWindow;
@@ -113,6 +114,7 @@ class App {
   bool Publish(Slot& s, ID3D11Texture2D* src);
   void SyncShared();
   void FollowGameGpu();  // shared textures only work on the graphics card the game uses
+  void KeepAlive(std::stop_token stop);
   void UpdateShowSounds();
   bool WindowOn(const Slot& s) const;  // visible by config, not hidden by "hide all" / not in the game
   void UpdateLearning();
@@ -149,6 +151,8 @@ class App {
   Sounds sounds_;
   gaze::Reader gaze_;  // which windows the layer really draws (for the show / hide sounds)
   ipc::SharedState shm_;
+  std::atomic<uint64_t> lastTick_{0};  // GetTickCount64() of the last main loop pass
+  std::jthread keepAlive_;             // after shm_: ends before the memory is unmapped
   HWND hwnd_ = nullptr;
   bool trayCreated_ = false;
   std::vector<Slot> slots_;
@@ -174,6 +178,7 @@ class App {
   JoystickManager::Press learnedJoy_;
   bool keysDownAtStart_[256]{};
 
+  bool loggedLook_ = false;  // last logged value of cfg_.lookToShow
   bool dirty_ = false;
   std::chrono::steady_clock::time_point dirtySince_{};
 };
