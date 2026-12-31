@@ -23,6 +23,7 @@ struct WindowConfig {
   int crop[4]{};              // legacy: x, y, width, height in window pixels
   bool captureCursor = false;
   bool forwardClicks = true;  // trigger / pinch in VR clicks into the captured program
+                              // (images: turns the pages; off = the kneeboard ignores hands and controllers)
   bool dragScroll = true;     // forwardClicks: dragging scrolls like on a touch screen (hold still first = mouse drag)
 
   // type == "images"

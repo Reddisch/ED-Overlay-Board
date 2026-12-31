@@ -479,6 +479,15 @@ void SettingsWindow::DrawWindowsTab() {
     if (ImGui::Checkbox(T("Rahmen mit Titel und Seitenzahl###frame", "Frame with title and page number###frame"),
                         &w.frame))
       app_.ConfigChanged(false);
+    if (ImGui::Checkbox(T("Blättern mit Hand / Controller###clicks", "Turn pages with hand / controller###clicks"),
+                        &w.forwardClicks))
+      app_.ConfigChanged(false);
+    ImGui::SetItemTooltip("%s", T("Aus = Klicks und Pinch auf das Klemmbrett werden ignoriert (kein versehentliches\n"
+                                  "Blättern). Tasten, Joystick und das VR-Menü blättern weiterhin.\n"
+                                  "Zusätzlich \"Gesperrt\" einschalten, damit es auch nicht verschoben wird.",
+                                  "Off = clicks and pinches on the kneeboard are ignored (no pages turned by accident).\n"
+                                  "Keys, joystick and the VR menu still turn the pages.\n"
+                                  "Also switch on \"Locked\" so that it cannot be moved either."));
     ImGui::InputText(T("Bilderordner###folder", "Image folder###folder"), &w.folder);
     if (ImGui::IsItemDeactivatedAfterEdit()) app_.ConfigChanged(false);
     ImGui::SameLine();
@@ -1128,6 +1137,8 @@ void VrMenu::Draw() {
     }
     if (w.type == "images") {
       if (ImGui::Checkbox(T("Rahmen###vrframe", "Frame###vrframe"), &w.frame)) app_.ConfigChanged(false);
+      ImGui::SameLine();
+      if (ImGui::Checkbox(T("klickbar###vrclick", "clickable###vrclick"), &w.forwardClicks)) app_.ConfigChanged(false);
       ImGui::SameLine();
     }
     float pct = w.brightness * 100.0f;

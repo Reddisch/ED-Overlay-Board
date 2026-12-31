@@ -316,6 +316,7 @@ Everything can be set in the settings window; you do not need to edit the file b
 | `crop` | (window) region `[x, y, width, height]` in pixels, e.g. to cut off browser bars |
 | `captureCursor` | (window) include the mouse cursor |
 | `forwardClicks` | (window) usable in VR with trigger/pinch/thumbstick – click, drag, scroll (default `true`) |
+| `forwardClicks` | (images) `false` = the kneeboard ignores clicks and pinches, so no page is turned by accident; keys, joystick and VR menu still turn pages (default `true`). With `locked` it cannot be moved either |
 | `dragScroll` | (window) hold and swipe scrolls like on a touch screen (default `true`) |
 | `folder` / `images` | (images) picture folder or file list, relative to config.json |
 | `model` | (model) `.glb` file: a name from the folder `models` next to config.json or a supplied model, e.g. `Roehrenradio.glb` |

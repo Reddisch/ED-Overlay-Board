@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Kneeboard: turning pages with hand or controller can be switched off (settings, or *clickable* in the VR menu), so that
+  no page is turned by accident. Keys, joystick and the VR menu still turn pages
 - 3D models are always visible, also with *Only show when looking at it*, which now only applies to windows. It can still
   be switched on for a single model in its settings
 - Fixed: windows stayed invisible in VR (3D models were visible) when Windows ran the app and the game on different

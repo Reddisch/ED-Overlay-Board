@@ -465,8 +465,8 @@ void App::SyncShared() {
     const bool mouse = s.internal || (c.type == "window" && c.forwardClicks);
     w.mouseInput = mouse;
     // a program window that is not clickable can only be moved: the dot would just be in the way
-    // (kneeboard pages keep it: where you click turns the page)
-    w.pointerDot = mouse || c.type != "window";
+    // (kneeboard pages keep it, unless they are not clickable: where you click turns the page)
+    w.pointerDot = mouse || c.type == "model" || (c.type == "images" && c.forwardClicks);
     w.keyboardFocus = static_cast<int>(i) == keyboardSlot_;
     if (s.source && !s.internal) {
       s.source->SetSwipe(c.dragScroll, std::clamp(cfg_.swipeSpeed, 0.05f, 10.0f));
@@ -507,7 +507,7 @@ void App::SyncShared() {
     }
     if (w.clickSerial != s.seenClick) {
       s.seenClick = w.clickSerial;
-      if (!s.internal && !mouse && c.type != "model") {
+      if (!s.internal && !mouse && c.type != "model" && c.forwardClicks) {
         PlayClick();
         s.source->OnClick(w.clickX, w.clickY);
         MarkDirty();

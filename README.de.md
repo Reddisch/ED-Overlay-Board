@@ -320,6 +320,7 @@ Alles lässt sich im Einstellungsfenster einstellen; die Datei muss man nicht vo
 | `crop` | (window) Ausschnitt `[x, y, breite, höhe]` in Pixeln, z. B. um Browser-Leisten abzuschneiden |
 | `captureCursor` | (window) Mauszeiger mit aufnehmen |
 | `forwardClicks` | (window) im VR mit Trigger/Pinch/Stick bedienbar – klicken, ziehen, scrollen (Standard `true`) |
+| `forwardClicks` | (images) `false` = das Klemmbrett ignoriert Klicks und Pinch, es wird nicht versehentlich geblättert; Tasten, Joystick und VR-Menü blättern weiterhin (Standard `true`). Mit `locked` lässt es sich auch nicht verschieben |
 | `dragScroll` | (window) Halten und Wischen scrollt wie am Touchscreen (Standard `true`) |
 | `folder` / `images` | (images) Bilderordner bzw. Dateiliste, relativ zur config.json |
 | `model` | (model) `.glb`-Datei: Name aus dem Ordner `models` neben der config.json oder ein mitgeliefertes Modell, z. B. `Roehrenradio.glb` |

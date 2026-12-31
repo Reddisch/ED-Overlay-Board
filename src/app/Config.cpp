@@ -238,6 +238,7 @@ bool AppConfig::Save() {
       if (!c.images.empty()) w["images"] = c.images;
       w["page"] = c.page;
       if (!c.frame) w["frame"] = false;
+      if (!c.forwardClicks) w["forwardClicks"] = false;
     }
     w["position"] = Vec3Json(c.position, 0.001);
     w["rotation"] = Vec3Json(c.rotation, 0.1);
