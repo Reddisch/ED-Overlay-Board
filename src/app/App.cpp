@@ -362,7 +362,7 @@ void App::UpdateShowSounds() {
     if (before < 0 || before == shown || s.internal) continue;
 
     const bool byUser = now - s.wantChangedAt < 1500;  // the layer follows within a few frames
-    const bool look = s.cfg->lookToShow < 0 ? cfg_.lookToShow : s.cfg->lookToShow == 1;
+    const bool look = s.cfg->OnlyWhenLooking(cfg_.lookToShow);
     if (byUser || (look && cfg_.showSoundOnLook)) sounds_.PlayEffect(s.cfg->showEffect, shown != 0, cfg_.showSoundVolume);
   }
 }
@@ -459,7 +459,7 @@ void App::SyncShared() {
     w.locked = c.locked;
     // opacity is in the texture alpha: the layer blends with it (and must not fade a second time)
     w.opaque = c.type != "images" && (s.internal || s.publishedAlpha >= 0.999f);
-    w.lookToShow = s.internal ? 0 : (c.lookToShow < 0 ? cfg_.lookToShow : c.lookToShow == 1);
+    w.lookToShow = !s.internal && c.OnlyWhenLooking(cfg_.lookToShow);
     w.interactive = s.internal;
     // VR menu and clickable program windows: trigger/pinch act as a mouse (click, drag, wheel)
     const bool mouse = s.internal || (c.type == "window" && c.forwardClicks);

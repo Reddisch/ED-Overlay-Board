@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 3D models are always visible, also with *Only show when looking at it*, which now only applies to windows. It can still
+  be switched on for a single model in its settings
 - Fixed: windows stayed invisible in VR (3D models were visible) when Windows ran the app and the game on different
   graphics cards, e.g. integrated graphics and graphics card. The app now switches to the card of the game
 - Fixed: all windows disappeared for a few seconds when the app was blocked, e.g. by an SSD that did not respond

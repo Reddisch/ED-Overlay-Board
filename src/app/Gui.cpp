@@ -493,7 +493,14 @@ void SettingsWindow::DrawWindowsTab() {
   if (ImGui::Checkbox(T("Gesperrt (nicht verschiebbar)###locked", "Locked (not movable)###locked"), &w.locked))
     app_.ConfigChanged(false);
   int look = w.lookToShow + 1;
-  if (ImGui::Combo(T("Blickabhängig###look", "Gaze dependent###look"), &look,
+  if (w.type == "model") {  // always visible unless chosen otherwise, whatever "General" says
+    look = w.lookToShow == 1;
+    if (ImGui::Combo(T("Blickabhängig###look", "Gaze dependent###look"), &look,
+                     T("Immer sichtbar\0Nur beim Hinsehen\0", "Always visible\0Only when looking at it\0"))) {
+      w.lookToShow = look ? 1 : -1;
+      app_.ConfigChanged(false);
+    }
+  } else if (ImGui::Combo(T("Blickabhängig###look", "Gaze dependent###look"), &look,
                    T("Wie unter \"Allgemein\"\0Immer sichtbar\0Nur beim Hinsehen\0",
                      "As in \"General\"\0Always visible\0Only when looking at it\0"))) {
     w.lookToShow = look - 1;

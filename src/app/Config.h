@@ -51,7 +51,11 @@ struct WindowConfig {
   float EffectiveOpacity() const;
   bool visible = true;
   bool locked = false;
-  int lookToShow = -1;  // -1 = use settings.lookToShow, 0 = always visible, 1 = only when looking at it
+  int lookToShow = -1;  // -1 = default (see OnlyWhenLooking), 0 = always visible, 1 = only when looking at it
+  // Default: windows follow settings.lookToShow, 3D models belong to the cockpit and are always visible
+  bool OnlyWhenLooking(bool setting) const {
+    return lookToShow < 0 ? setting && type != "model" : lookToShow == 1;
+  }
 
   // what makes the content source different (recreate the source when this changes)
   std::string SourceKey() const;

@@ -330,7 +330,7 @@ Everything can be set in the settings window; you do not need to edit the file b
 | `effect` | show effect: `none`, `hologram`, `zoom` or `tv` (also runs when hiding and when looking towards/away) |
 | `visible` | visible at start |
 | `locked` | the window cannot be grabbed (no frame; a pinch clicks immediately) |
-| `lookToShow` | `true` = only visible and usable when looking towards it; `false` = always visible (default: `settings.lookToShow`) |
+| `lookToShow` | `true` = only visible and usable when looking towards it; `false` = always visible (default: `settings.lookToShow`, 3D models: `false`) |
 
 Position, rotation, size, visibility and page are written back automatically when you move things.
 The mirrored window may be behind the game but must **not be minimized**.
