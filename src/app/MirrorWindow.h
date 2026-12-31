@@ -24,6 +24,7 @@ class MirrorWindow {
     uint32_t pid = 0, generation = 0, width = 0, height = 0, frame = 0;
   };
   void Update(bool enabled, const Source& src);
+  void ReleaseDevice();  // before the D3D device is replaced; the window itself stays
   bool TakeClosed();  // true once after the user closed the window
   bool Showing() const { return showing_; }  // a picture from the game is on screen
 

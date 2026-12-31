@@ -46,6 +46,9 @@ class SettingsWindow {
 
   App& app_;
   HWND hwnd_ = nullptr;
+  // own references: stays on its graphics card when the app follows the game to another one
+  winrt::com_ptr<ID3D11Device> device_;
+  winrt::com_ptr<ID3D11DeviceContext> context_;
   winrt::com_ptr<IDXGISwapChain1> swapchain_;
   winrt::com_ptr<ID3D11RenderTargetView> rtv_;
   ImGuiContext* ctx_ = nullptr;

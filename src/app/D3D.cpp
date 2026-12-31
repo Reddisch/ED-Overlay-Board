@@ -1,27 +1,23 @@
 #include "D3D.h"
 
 #include "Log.h"
+#include "Util.h"
 
 #include <d3d11_4.h>
 #include <d3dcompiler.h>
-#include <dxgi1_2.h>
+#include <dxgi1_4.h>
 #include <windows.graphics.directx.direct3d11.interop.h>
 
-bool D3D::Init(int adapterIndex) {
-  winrt::com_ptr<IDXGIAdapter1> adapter;
-  if (adapterIndex >= 0) {
-    winrt::com_ptr<IDXGIFactory1> factory;
-    if (SUCCEEDED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), factory.put_void())))
-      factory->EnumAdapters1(static_cast<UINT>(adapterIndex), adapter.put());
-  }
-  if (adapter) {
-    DXGI_ADAPTER_DESC1 desc{};
-    adapter->GetDesc1(&desc);
-    Log("D3D11: using adapter {} ({})", adapterIndex, [&] {
-      std::string s;
-      for (wchar_t c : std::wstring(desc.Description)) s += c < 128 ? static_cast<char>(c) : '?';
-      return s;
-    }());
+bool D3D::Init(const LUID* gpu) {
+  winrt::com_ptr<IDXGIAdapter> adapter;
+  if (gpu) {
+    winrt::com_ptr<IDXGIFactory4> factory;
+    HRESULT hr = CreateDXGIFactory1(__uuidof(IDXGIFactory4), factory.put_void());
+    if (SUCCEEDED(hr)) hr = factory->EnumAdapterByLuid(*gpu, __uuidof(IDXGIAdapter), adapter.put_void());
+    if (FAILED(hr)) {
+      Log("D3D11: graphics card not found: 0x{:08X}", static_cast<uint32_t>(hr));
+      return false;
+    }
   }
 
   const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
@@ -36,6 +32,13 @@ bool D3D::Init(int adapterIndex) {
   if (auto mt = device_.try_as<ID3D11Multithread>()) mt->SetMultithreadProtected(TRUE);
 
   auto dxgiDevice = device_.as<IDXGIDevice>();
+  adapter = nullptr;
+  if (SUCCEEDED(dxgiDevice->GetAdapter(adapter.put()))) {
+    DXGI_ADAPTER_DESC desc{};
+    adapter->GetDesc(&desc);
+    gpu_ = desc.AdapterLuid;
+    Log("D3D11: using graphics card \"{}\"", WideToUtf8(desc.Description));
+  }
   winrt::com_ptr<::IInspectable> inspectable;
   hr = CreateDirect3D11DeviceFromDXGIDevice(dxgiDevice.get(), inspectable.put());
   if (FAILED(hr)) {
@@ -46,6 +49,13 @@ bool D3D::Init(int adapterIndex) {
 
   D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d_.put());
   DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(dwrite_.put()));
+  return true;
+}
+
+bool D3D::SwitchTo(const LUID& gpu) {
+  D3D next;
+  if (!next.Init(&gpu)) return false;
+  *this = std::move(next);
   return true;
 }
 

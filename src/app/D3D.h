@@ -15,7 +15,11 @@
 // Direct2D/DirectWrite helper to render placeholder/status panels.
 class D3D {
  public:
-  bool Init(int adapterIndex);  // -1 = default adapter
+  bool Init(const LUID* gpu = nullptr);  // nullptr = default graphics card
+  // New device on another graphics card; everything made with the old one has to be created again.
+  // false: not possible, the old device stays in use.
+  bool SwitchTo(const LUID& gpu);
+  const LUID& Gpu() const { return gpu_; }
 
   ID3D11Device* Device() const { return device_.get(); }
   ID3D11DeviceContext* Context() const { return context_.get(); }
@@ -42,6 +46,7 @@ class D3D {
 
   winrt::com_ptr<ID3D11Device> device_;
   winrt::com_ptr<ID3D11DeviceContext> context_;
+  LUID gpu_{};
   winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice winrtDevice_{nullptr};
   winrt::com_ptr<ID2D1Factory> d2d_;
   winrt::com_ptr<IDWriteFactory> dwrite_;

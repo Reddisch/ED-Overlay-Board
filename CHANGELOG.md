@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: windows stayed invisible in VR (3D models were visible) when Windows ran the app and the game on different
+  graphics cards, e.g. integrated graphics and graphics card. The app now switches to the card of the game
+
 ## 0.14.1
 
 - New 3D radio: satcom receiver (`Satellitenradio.glb`) with amber screen, big knob and folding dish

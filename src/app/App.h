@@ -112,6 +112,7 @@ class App {
   std::unique_ptr<ContentSource> MakeSource(const WindowConfig& c);
   bool Publish(Slot& s, ID3D11Texture2D* src);
   void SyncShared();
+  void FollowGameGpu();  // shared textures only work on the graphics card the game uses
   void UpdateShowSounds();
   bool WindowOn(const Slot& s) const;  // visible by config, not hidden by "hide all" / not in the game
   void UpdateLearning();
@@ -164,6 +165,8 @@ class App {
   bool allHidden_ = false;
   bool interactionEnabled_ = true;
   VrStatus vrStatus_;
+  LUID gameGpu_{};    // graphics card of the game (0 = not connected)
+  LUID failedGpu_{};  // could not switch to this one: do not try again every tick
 
   bool keyLearning_ = false, joyLearning_ = false;
   bool learnedReady_ = false, learnedCancelled_ = false;

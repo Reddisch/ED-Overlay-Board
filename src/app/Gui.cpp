@@ -116,6 +116,8 @@ constexpr ImGuiWindowFlags kFullscreen = ImGuiWindowFlags_NoTitleBar | ImGuiWind
 // Settings window
 
 SettingsWindow::SettingsWindow(App& app) : app_(app) {
+  device_.copy_from(app_.Graphics().Device());
+  context_.copy_from(app_.Graphics().Context());
   if (wchar_t tab[8]{}; GetEnvironmentVariableW(L"EDOB_GUI_TAB", tab, 8)) forceTab_ = _wtoi(tab);
   WNDCLASSEXW wc{sizeof(wc)};
   wc.style = CS_CLASSDC;
@@ -137,7 +139,7 @@ SettingsWindow::SettingsWindow(App& app) : app_(app) {
   winrt::com_ptr<IDXGIDevice> dxgiDevice;
   winrt::com_ptr<IDXGIAdapter> adapter;
   winrt::com_ptr<IDXGIFactory2> factory;
-  if (SUCCEEDED(app_.Graphics().Device()->QueryInterface(__uuidof(IDXGIDevice), dxgiDevice.put_void())) &&
+  if (SUCCEEDED(device_->QueryInterface(__uuidof(IDXGIDevice), dxgiDevice.put_void())) &&
       SUCCEEDED(dxgiDevice->GetAdapter(adapter.put())))
     adapter->GetParent(__uuidof(IDXGIFactory2), factory.put_void());
 
@@ -147,7 +149,7 @@ SettingsWindow::SettingsWindow(App& app) : app_(app) {
   sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
   sd.BufferCount = 2;
   sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-  if (factory) factory->CreateSwapChainForHwnd(app_.Graphics().Device(), hwnd_, &sd, nullptr, nullptr, swapchain_.put());
+  if (factory) factory->CreateSwapChainForHwnd(device_.get(), hwnd_, &sd, nullptr, nullptr, swapchain_.put());
   CreateRenderTarget();
 
   IMGUI_CHECKVERSION();
@@ -159,7 +161,7 @@ SettingsWindow::SettingsWindow(App& app) : app_(app) {
   ApplyStyle(scale_);
   LoadFont(17.0f * scale_);
   ImGui_ImplWin32_Init(hwnd_);
-  ImGui_ImplDX11_Init(app_.Graphics().Device(), app_.Graphics().Context());
+  ImGui_ImplDX11_Init(device_.get(), context_.get());
   ImGui::SetCurrentContext(prev);
 }
 
@@ -178,7 +180,7 @@ void SettingsWindow::CreateRenderTarget() {
   if (!swapchain_) return;
   winrt::com_ptr<ID3D11Texture2D> back;
   swapchain_->GetBuffer(0, __uuidof(ID3D11Texture2D), back.put_void());
-  if (back) app_.Graphics().Device()->CreateRenderTargetView(back.get(), nullptr, rtv_.put());
+  if (back) device_->CreateRenderTargetView(back.get(), nullptr, rtv_.put());
 }
 
 void SettingsWindow::Show() {
@@ -236,7 +238,7 @@ void SettingsWindow::Frame() {
   ImGui::NewFrame();
   Draw();
   ImGui::Render();
-  auto* ctx = app_.Graphics().Context();
+  auto* ctx = context_.get();
   const float clear[4] = {0.07f, 0.07f, 0.09f, 1.0f};
   ID3D11RenderTargetView* rtv = rtv_.get();
   ctx->OMSetRenderTargets(1, &rtv, nullptr);

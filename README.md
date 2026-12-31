@@ -384,7 +384,8 @@ Resolution and zoom are in the settings; closing the window switches it off.
   OpenXR (check OpenComposite) or the layer is not registered (start the app once).
 - App and layer do not connect → are both the same version? After an update, restart the app and the game.
 - `cannot open shared texture … different GPU` → app and game run on different graphics cards
-  (laptop with iGPU): assign both the same GPU in the Windows graphics settings.
+  (laptop with iGPU). The app switches to the game's card by itself, so the line may appear once when the game
+  starts. If the windows stay away, assign both the same GPU in the Windows graphics settings.
 - Scrolling/clicking does not reach a program → does the app log show "mouse wheel" or "click at"?
   Programs running as administrator do not accept the input.
 

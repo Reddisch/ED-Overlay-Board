@@ -388,7 +388,8 @@ stehen in den Einstellungen; Schließen des Fensters schaltet es aus.
   OpenXR (OpenComposite prüfen) oder der Layer ist nicht registriert (App einmal starten).
 - App und Layer verbinden sich nicht → beide auf derselben Version? Nach einem Update App und Spiel neu starten.
 - `cannot open shared texture … different GPU` → App und Spiel laufen auf verschiedenen Grafikkarten
-  (Laptop mit iGPU): beiden in den Windows-Grafikeinstellungen dieselbe GPU zuweisen.
+  (Laptop mit iGPU). Die App wechselt selbst auf die Karte des Spiels, die Zeile kann also beim Spielstart einmal
+  auftauchen. Bleiben die Fenster weg, beiden in den Windows-Grafikeinstellungen dieselbe GPU zuweisen.
 - Scrollen/Klicken kommt in einem Programm nicht an → steht im App-Log „mouse wheel“ bzw. „click at“?
   Läuft das Programm als Administrator, nimmt es keine Eingaben an.
 

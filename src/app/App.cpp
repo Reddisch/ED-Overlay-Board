@@ -71,7 +71,7 @@ int App::Run(const std::filesystem::path& configPath) {
 }
 
 bool App::Init() {
-  if (!d3d_.Init(-1)) return false;
+  if (!d3d_.Init()) return false;
   if (!shm_.Create()) {
     Log("Cannot create shared memory (error {})", GetLastError());
     return false;
@@ -290,6 +290,7 @@ void App::Tick() {
   if (settings_) settings_->Frame();
   CheckKeyboard();
   SyncShared();
+  FollowGameGpu();
   if (mirror_->TakeClosed()) {  // closing the mirror window switches the mirror off
     cfg_.mirror = false;
     MarkDirty();
@@ -524,6 +525,7 @@ void App::SyncShared() {
     if (!connected) StopKeyboard("VR disconnected");
   }
   vrStatus_.connected = connected;
+  gameGpu_ = connected ? st->layerAdapter : LUID{};
   mirrorSource_.connected = connected;
   mirrorSource_.pid = st->layerPid;
   mirrorSource_.generation = st->mirrorGeneration;
@@ -535,6 +537,43 @@ void App::SyncShared() {
   vrStatus_.runtime = st->layerRuntime;
   vrStatus_.controllers = st->layerControllers != 0;
   vrStatus_.handTracking = st->layerHandTracking != 0;
+}
+
+// PCs with two graphics cards: Windows may give the app another one than the game (laptops, integrated
+// graphics). The game cannot open our textures then, so everything moves to its card.
+void App::FollowGameGpu() {
+  auto same = [](const LUID& a, const LUID& b) { return a.LowPart == b.LowPart && a.HighPart == b.HighPart; };
+  if (same(gameGpu_, LUID{})) {
+    failedGpu_ = {};
+    return;
+  }
+  if (same(gameGpu_, d3d_.Gpu()) || same(gameGpu_, failedGpu_)) return;
+
+  Log("The game runs on another graphics card - switching to it");
+  mirror_->ReleaseDevice();
+  if (!d3d_.SwitchTo(gameGpu_)) {
+    Log("Cannot switch - windows will not be visible in VR. Assign both programs the same graphics card in the "
+        "Windows graphics settings.");
+    failedGpu_ = gameGpu_;
+    return;
+  }
+  StopKeyboard("graphics card changed");
+  vrMenu_ = std::make_unique<VrMenu>(*this);
+  for (auto& s : slots_) {
+    if (s.internal) {
+      s.source = vrMenu_.get();
+    } else if (s.cfg->type != "model") {  // models are not GPU resources of the app
+      s.cfg->page = s.source->Page();
+      s.owned = MakeSource(*s.cfg);
+      s.source = s.owned.get();
+    }
+    if (s.handle) CloseHandle(s.handle);
+    s.handle = nullptr;
+    s.shared = nullptr;
+    s.mutex = nullptr;
+    s.width = s.height = s.generation = 0;  // the layer waits for the next Publish
+    s.pending = true;
+  }
 }
 
 // ---------------------------------------------------------------------------

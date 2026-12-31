@@ -85,6 +85,19 @@ void MirrorWindow::ShowBlank() {  // no picture from the game: dark grey
   showing_ = false;
 }
 
+void MirrorWindow::ReleaseDevice() {
+  shared_ = nullptr;
+  mutex_ = nullptr;
+  openedGen_ = openedPid_ = 0;
+  lastOpenTry_ = 0;
+  showing_ = blank_ = false;
+  if (!swapchain_) return;
+  swapchain_ = nullptr;
+  // D3D11 destroys it only now; until then the window cannot get a new one
+  d3d_.Context()->ClearState();
+  d3d_.Context()->Flush();
+}
+
 void MirrorWindow::Update(bool enabled, const Source& src) {
   if (!enabled) {
     if (visible_) ShowWindow(hwnd_, SW_HIDE);
