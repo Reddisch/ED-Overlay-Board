@@ -4,6 +4,9 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
+#ifndef AppSuffix
+  #define AppSuffix ""
+#endif
 #ifndef SourceDir
   #define SourceDir "..\dist\EDOverlayBoard"
 #endif
@@ -15,8 +18,8 @@
 [Setup]
 AppId={{E00EA254-FCAD-4732-973C-E30B9F1952D5}
 AppName={#AppName}
-AppVersion={#AppVersion}
-AppVerName={#AppName} {#AppVersion}
+AppVersion={#AppVersion}{#AppSuffix}
+AppVerName={#AppName} {#AppVersion}{#AppSuffix}
 AppPublisher=Reddisch
 VersionInfoVersion={#AppVersion}
 DefaultDirName={autopf}\{#AppName}
@@ -32,7 +35,7 @@ SetupIconFile=..\resources\EDOverlayBoard.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 OutputDir=..\dist
-OutputBaseFilename=EDOverlayBoard-Setup-{#AppVersion}
+OutputBaseFilename=EDOverlayBoard-Setup-{#AppVersion}{#AppSuffix}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern

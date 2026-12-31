@@ -36,9 +36,14 @@ jobs:
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           $version = [regex]::Match((Get-Content CMakeLists.txt -Raw), 'project\(EDOverlayBoard VERSION ([0-9.]+)').Groups[1].Value
-          & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD\dist\EDOverlayBoard" installer\EDOverlayBoard.iss
+          $suffix = [regex]::Match((Get-Content CMakeLists.txt -Raw), 'EDOB_VERSION_SUFFIX "([^"]*)"').Groups[1].Value
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "v$version$suffix") {
+            Write-Error "The tag does not match version $version$suffix in CMakeLists.txt"
+            exit 1
+          }
+          & $iscc "/DAppVersion=$version" "/DAppSuffix=$suffix" "/DSourceDir=$PWD\dist\EDOverlayBoard" installer\EDOverlayBoard.iss
           if ($LASTEXITCODE) { exit 1 }
-          Copy-Item "dist\EDOverlayBoard-Setup-$version.exe" EDOverlayBoard-Setup.exe
+          Copy-Item "dist\EDOverlayBoard-Setup-$version$suffix.exe" EDOverlayBoard-Setup.exe
 
       - uses: actions/upload-artifact@v4
         with:
@@ -63,6 +68,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           body_path: release-notes.md
+          prerelease: ${{ contains(github.ref_name, '-') }}  # e.g. v1.2.3-beta.1; "Latest" stays the last final release
           files: |
             EDOverlayBoard.zip
             dist/EDOverlayBoard-Setup-*.exe

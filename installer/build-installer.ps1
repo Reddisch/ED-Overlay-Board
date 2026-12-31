@@ -33,7 +33,8 @@ if (Test-Path $layerDll) {
 }
 
 $version = [regex]::Match((Get-Content CMakeLists.txt -Raw), 'project\(EDOverlayBoard VERSION ([0-9.]+)').Groups[1].Value
-Write-Host "ED Overlay Board $version"
+$suffix = [regex]::Match((Get-Content CMakeLists.txt -Raw), 'EDOB_VERSION_SUFFIX "([^"]*)"').Groups[1].Value
+Write-Host "ED Overlay Board $version$suffix"
 
 & $cmake -S . -B build -A x64
 if ($LASTEXITCODE) { throw 'configure failed' }
@@ -45,6 +46,6 @@ if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 & $cmake --install build --config Release --prefix $dist
 if ($LASTEXITCODE) { throw 'install failed' }
 
-& $iscc "/DAppVersion=$version" "/DSourceDir=$dist" installer\EDOverlayBoard.iss
+& $iscc "/DAppVersion=$version" "/DAppSuffix=$suffix" "/DSourceDir=$dist" installer\EDOverlayBoard.iss
 if ($LASTEXITCODE) { throw 'Inno Setup failed' }
-Write-Host "Setup: dist\EDOverlayBoard-Setup-$version.exe"
+Write-Host "Setup: dist\EDOverlayBoard-Setup-$version$suffix.exe"

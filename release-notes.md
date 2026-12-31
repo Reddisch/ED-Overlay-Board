@@ -1,21 +1,25 @@
-## Neu in 0.14.1
+## Beta 0.15.0-beta.1
 
-**Zwei neue 3D-Radios im Sci-Fi-Look** für den Fenstertyp *3D-Modell*:
+**Das ist eine Testversion.** Wer kein Problem mit 0.14.1 hat, kann bei
+[0.14.1](https://github.com/Reddisch/ED-Overlay-Board/releases/tag/v0.14.1) bleiben.
 
-**Bordfunk** (`Bordfunk.glb`): Display mit Spektrum, Wabenlautsprecher und ein Hologramm obendrauf.
+**Behoben: Fenster in VR unsichtbar, 3D-Modelle aber sichtbar.** Das passiert, wenn Windows das Programm und das Spiel auf
+verschiedenen Grafikkarten laufen lässt, z. B. Prozessorgrafik und Grafikkarte. Im Layer-Log steht dann
+`cannot open shared texture (0x80070057)`. ED Overlay Board wechselt jetzt selbst auf die Grafikkarte des Spiels. Mit einem
+simulierten Spiel auf einem PC mit zwei Grafikkarten getestet, im echten Spiel noch nicht: Rückmeldungen sind willkommen!
 
-![Bordfunk-Radio mit Hologramm](https://raw.githubusercontent.com/Reddisch/ED-Overlay-Board/v0.14.1/docs/images/bordfunk.png)
+**Außerdem:**
 
-**Satellitenradio** (`Satellitenradio.glb`): Stahlkoffer mit leuchtendem Bildschirm, großem Drehknopf und Faltantenne.
+- Klemmbrett: Blättern mit Hand oder Controller lässt sich abschalten (in den Einstellungen oder über *klickbar* im
+  VR-Menü), damit nicht versehentlich geblättert wird
+- 3D-Modelle sind immer sichtbar, *Nur beim Hinsehen anzeigen* gilt nur noch für Fenster. Pro Modell umstellbar
+- Behoben: Fenster verschwanden für einige Sekunden, wenn das Programm blockiert war, z. B. durch eine nicht antwortende SSD
+- Die Suche nach Joysticks unterbricht das Programm nicht mehr alle 5 Sekunden (Ruckeln im VR-Menü)
 
-![Satellitenradio mit Faltantenne](https://raw.githubusercontent.com/Reddisch/ED-Overlay-Board/v0.14.1/docs/images/satcom.png)
+**Wenn Fenster weiterhin fehlen:** bitte `EDOverlayBoard.log` (neben der `EDOverlayBoard.exe`) und
+`%LOCALAPPDATA%\EDOverlayBoard\layer-EliteDangerous64.log` schicken.
 
-Nennt man das Fenster `Lautsprecher`, kommt der Ton von [ED Webradio](https://github.com/Reddisch/ED-Webradio/releases)
-(ab 1.1.0 Beta 2, mit Kopfhörern) von dort, wo das Radio steht. Anzeigen und Knöpfe der Modelle sind Deko.
-
-Am Programm selbst hat sich gegenüber 0.14.0 nichts geändert.
-
-**Update:** Elite und ED Overlay Board vorher beenden.
+**Update:** Elite und ED Overlay Board vorher beenden. Die Einstellungen bleiben erhalten.
 
 **Installation:** `EDOverlayBoard-Setup-<Version>.exe` herunterladen und ausführen. Meldet Windows
 „Der Computer wurde durch Windows geschützt“: **Weitere Informationen** → **Trotzdem ausführen**.
@@ -24,25 +28,28 @@ Quellcode gebaut.
 
 ---
 
-## New in 0.14.1
+## Beta 0.15.0-beta.1 (English)
 
-**Two new sci-fi 3D radios** for the window type *3D model*:
+**This is a test version.** If 0.14.1 works for you, you can stay with
+[0.14.1](https://github.com/Reddisch/ED-Overlay-Board/releases/tag/v0.14.1).
 
-**Ship radio** (`Bordfunk.glb`): display with a spectrum, honeycomb loudspeaker and a hologram on top. Its labels are in
-German.
+**Fixed: windows invisible in VR while 3D models are visible.** This happens when Windows runs the program and the game on
+different graphics cards, e.g. integrated graphics and graphics card. The layer log then says
+`cannot open shared texture (0x80070057)`. ED Overlay Board now switches to the graphics card of the game by itself. Tested
+with a simulated game on a PC with two graphics cards, not in the real game yet: feedback is welcome!
 
-![Ship radio with a hologram](https://raw.githubusercontent.com/Reddisch/ED-Overlay-Board/v0.14.1/docs/images/bordfunk.png)
+**Also new:**
 
-**Satcom receiver** (`Satellitenradio.glb`): steel case with a glowing screen, a big knob and a folding dish.
+- Kneeboard: turning pages with hand or controller can be switched off (in the settings, or *clickable* in the VR menu), so
+  that no page is turned by accident
+- 3D models are always visible, *Only show when looking at it* now only applies to windows. Can be changed for each model
+- Fixed: windows disappeared for a few seconds when the program was blocked, e.g. by an SSD that did not respond
+- Searching for joysticks no longer interrupts the program every 5 seconds (stutter in the VR menu)
 
-![Satcom receiver with a folding dish](https://raw.githubusercontent.com/Reddisch/ED-Overlay-Board/v0.14.1/docs/images/satcom.png)
+**If windows are still missing:** please send `EDOverlayBoard.log` (next to `EDOverlayBoard.exe`) and
+`%LOCALAPPDATA%\EDOverlayBoard\layer-EliteDangerous64.log`.
 
-Name the window `Speaker` and the sound of [ED Webradio](https://github.com/Reddisch/ED-Webradio/releases) (1.1.0 beta 2
-or newer, with headphones) comes from where the radio stands. Displays and knobs of the models are decoration.
-
-The program itself has not changed since 0.14.0.
-
-**Update:** close Elite and ED Overlay Board first.
+**Update:** close Elite and ED Overlay Board first. Your settings are kept.
 
 **Installation:** download and run `EDOverlayBoard-Setup-<version>.exe`. If Windows says
 "Windows protected your PC": **More info** → **Run anyway**. The installer has no paid code signing

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0-beta.1
 
 - Kneeboard: turning pages with hand or controller can be switched off (settings, or *clickable* in the VR menu), so that
   no page is turned by accident. Keys, joystick and the VR menu still turn pages

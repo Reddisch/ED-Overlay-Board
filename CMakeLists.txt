@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
-project(EDOverlayBoard VERSION 0.14.1 LANGUAGES CXX RC)
+project(EDOverlayBoard VERSION 0.15.0 LANGUAGES CXX RC)
+set(EDOB_VERSION_SUFFIX "-beta.1")  # "" for a final release; the tag is v<version><suffix>
 
 if(NOT WIN32)
   message(FATAL_ERROR "EDOverlayBoard is Windows-only (D3D11, Windows.Graphics.Capture, DirectInput).")
@@ -64,7 +65,7 @@ add_library(imgui STATIC
 target_include_directories(imgui PUBLIC "${IMGUI_DIR}" "${IMGUI_DIR}/backends" "${IMGUI_DIR}/misc/cpp")
 target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
 
-set(COMMON_DEFS UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN EDOB_VERSION="${PROJECT_VERSION}"
+set(COMMON_DEFS UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN EDOB_VERSION="${PROJECT_VERSION}${EDOB_VERSION_SUFFIX}"
   EDOB_VERSION_MAJOR=${PROJECT_VERSION_MAJOR} EDOB_VERSION_MINOR=${PROJECT_VERSION_MINOR}
   EDOB_VERSION_PATCH=${PROJECT_VERSION_PATCH})
 set(COMMON_OPTS /W4 /utf-8 /permissive- /bigobj /EHsc)
